@@ -1,0 +1,4 @@
+framework:
+    serializer:
+        # JSON uses snake_case (starts_at); PHP uses camelCase (startsAt).
+        name_converter: 'serializer.name_converter.camel_case_to_snake_case'

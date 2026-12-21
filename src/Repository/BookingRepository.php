@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Repository;
+
+use App\Entity\Booking;
+use App\Entity\BookingStatus;
+use App\Entity\Space;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+
+/** @extends ServiceEntityRepository<Booking> */
+class BookingRepository extends ServiceEntityRepository
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, Booking::class);
+    }
+
+    /** @return list<Booking> confirmed bookings of a space overlapping [from, to) */
+    public function confirmedBetween(Space $space, \DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        /** @var list<Booking> */
+        return $this->createQueryBuilder('b')
+            ->where('b.space = :space')
+            ->andWhere('b.status = :confirmed')
+            ->andWhere('b.startsAt < :to AND b.endsAt > :from')
+            ->setParameter('space', $space)
+            ->setParameter('confirmed', BookingStatus::Confirmed)
+            ->setParameter('from', $from)
+            ->setParameter('to', $to)
+            ->orderBy('b.startsAt')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /** @return list<Booking> */
+    public function upcomingFor(string $email, \DateTimeImmutable $now): array
+    {
+        /** @var list<Booking> */
+        return $this->createQueryBuilder('b')
+            ->join('b.space', 's')->addSelect('s')
+            ->where('b.ownerEmail = :email')
+            ->andWhere('b.status = :confirmed')
+            ->andWhere('b.endsAt > :now')
+            ->setParameter('email', $email)
+            ->setParameter('confirmed', BookingStatus::Confirmed)
+            ->setParameter('now', $now)
+            ->orderBy('b.startsAt')
+            ->getQuery()
+            ->getResult();
+    }
+}

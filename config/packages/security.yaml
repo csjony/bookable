@@ -1,0 +1,18 @@
+security:
+    providers:
+        # Tokens carry the user; this provider is never asked to load anyone.
+        nobody: { memory: null }
+
+    firewalls:
+        dev:
+            pattern: ^/(_profiler|_wdt)/
+            security: false
+        api:
+            pattern: ^/api/
+            stateless: true
+            provider: nobody
+            access_token:
+                token_handler: App\Security\ApiTokenHandler
+
+    access_control:
+        - { path: ^/api/, roles: ROLE_USER }

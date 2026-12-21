@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: bookable
+          POSTGRES_PASSWORD: bookable
+          POSTGRES_DB: bookable
+        ports: ["5435:5432"]
+        options: >-
+          --health-cmd "pg_isready -U bookable" --health-interval 2s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, intl
+          coverage: none
+      - run: composer validate --strict
+      - run: composer install --no-interaction --no-progress
+      - run: php bin/console cache:warmup
+      - run: php bin/console lint:container
+      - run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+      - name: Database
+        run: |
+          php bin/console doctrine:database:create --env=test --if-not-exists
+          php bin/console doctrine:migrations:migrate --env=test --no-interaction
+          php bin/console doctrine:schema:validate --env=test
+      - run: vendor/bin/phpunit
+
+  image:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t bookable:ci .
+      - name: Image starts, migrates and answers
+        run: |
+          docker network create bk
+          docker run -d --name db --network bk -e POSTGRES_USER=bookable -e POSTGRES_PASSWORD=bookable postgres:18-alpine
+          sleep 5
+          url="postgresql://bookable:bookable@db:5432/bookable?serverVersion=18&charset=utf8"
+          docker run -d --name app --network bk -p 8080:80 -e DATABASE_URL="$url" -e APP_SECRET=$(openssl rand -hex 16) \
+            -e SERVER_NAME=:80 bookable:ci
+          for i in $(seq 1 30); do curl -fsS -o /dev/null -w '%{http_code}\n' localhost:8080/api/spaces -H 'Authorization: Bearer nope' | grep -q 401 && break; sleep 2; done
+          docker exec app php bin/console doctrine:migrations:migrate --no-interaction
+          token=$(docker exec app php bin/console app:token:create ci@example.com --admin | tail -1 | tr -d ' ')
+          curl -fsS localhost:8080/api/spaces -H "Authorization: Bearer $token"
+      - if: failure()
+        run: docker logs app 2>&1 | tail -60
