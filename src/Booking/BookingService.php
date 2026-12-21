@@ -7,7 +7,6 @@ namespace App\Booking;
 use App\Entity\Booking;
 use App\Entity\BookingStatus;
 use App\Entity\Space;
-use App\Repository\BookingRepository;
 use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
@@ -94,7 +93,6 @@ final class BookingService
 
         $free = [];
         $repo = $this->em()->getRepository(Booking::class);
-        \assert($repo instanceof BookingRepository);
         foreach ($repo->confirmedBetween($space, $open, $close) as $b) {
             if ($b->getStartsAt() > $cursor) {
                 $free[] = [$cursor, $b->getStartsAt()];

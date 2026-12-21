@@ -52,7 +52,7 @@ final class SpaceController extends AbstractController
             $in->timeZone,
             new \DateTimeImmutable($in->opensAt),
             new \DateTimeImmutable($in->closesAt),
-            array_values(array_map(intval(...), $in->openDays)),
+            array_map(intval(...), $in->openDays),
         );
         $em->persist($space);
         $em->flush();

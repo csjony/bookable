@@ -27,7 +27,6 @@ abstract class ApiTestCase extends WebTestCase
     {
         $this->client = static::createClient();
         $em = static::getContainer()->get(EntityManagerInterface::class);
-        \assert($em instanceof EntityManagerInterface);
         $this->em = $em;
         $this->em->getConnection()->executeStatement('TRUNCATE bookings, spaces, api_tokens RESTART IDENTITY CASCADE');
 
