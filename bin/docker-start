@@ -1,13 +1,15 @@
 #!/bin/sh
 # Container start: migrate, load the demo data when APP_DEMO=1, then serve.
 #
-# On hosts that give each database its own URL, set DATABASE_URL. For the
-# public demo on Render + Neon, the URL is built from NEON_HOST, NEON_USER,
-# NEON_PASSWORD and DEMO_DB so several demos can share one Neon project.
+# Set DATABASE_URL, or, for the public demo on Render + Neon, NEON_URL (the
+# project's connection string) and DEMO_DB: several demos share one Neon
+# project, each in its own database.
 set -eu
 
-if [ -z "${DATABASE_URL:-}" ] && [ -n "${NEON_HOST:-}" ]; then
-  DATABASE_URL="postgresql://${NEON_USER}:${NEON_PASSWORD}@${NEON_HOST}/${DEMO_DB:-bookable}?sslmode=${NEON_SSLMODE:-require}&serverVersion=17&charset=utf8"
+if [ -z "${DATABASE_URL:-}" ] && [ -n "${NEON_URL:-}" ]; then
+  base=$(printf '%s' "$NEON_URL" | sed -E "s#^(postgres(ql)?://[^/]+)/[^?]*#\1/${DEMO_DB:-bookable}#")
+  case "$base" in *\?*) sep='&' ;; *) sep='?' ;; esac
+  DATABASE_URL="${base}${sep}serverVersion=17&charset=utf8"
   export DATABASE_URL
 fi
 # Render tells the app which port to listen on.
