@@ -17,7 +17,7 @@ await page.screenshot({ path: `${out}/day.png` });
 // Ask for more people than the room holds: the rules refuse it, with the reason.
 await page.locator('.slot.free').first().click();
 await page.getByLabel('What for').fill('Team lunch');
-await page.locator('#b-people').fill('9');
+await page.locator('#b-people').fill('40');
 await page.getByRole('button', { name: 'Book', exact: true }).click();
 await page.locator('#b-errors li').first().waitFor();
 await page.screenshot({ path: `${out}/conflict.png` });
