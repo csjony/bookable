@@ -59,8 +59,17 @@ jobs:
           docker run -d --name app --network bk -p 8080:80 -e DATABASE_URL="$url" -e APP_SECRET=$(openssl rand -hex 16) \
             -e SERVER_NAME=:80 bookable:ci
           for i in $(seq 1 30); do curl -fsS -o /dev/null -w '%{http_code}\n' localhost:8080/api/spaces -H 'Authorization: Bearer nope' | grep -q 401 && break; sleep 2; done
-          docker exec app php bin/console doctrine:migrations:migrate --no-interaction
           token=$(docker exec app php bin/console app:token:create ci@example.com --admin | tail -1 | tr -d ' ')
           curl -fsS localhost:8080/api/spaces -H "Authorization: Bearer $token"
+      - name: Demo mode loads its data and serves the web app on $PORT
+        run: |
+          docker run -d --name demo --network bk -p 8081:10000 -e PORT=10000 -e APP_DEMO=1 -e APP_SECRET=$(openssl rand -hex 16) \
+            -e NEON_HOST=db:5432 -e NEON_SSLMODE=disable -e NEON_USER=bookable -e NEON_PASSWORD=bookable -e DEMO_DB=bookable bookable:ci
+          for i in $(seq 1 30); do curl -fs -o /dev/null localhost:8081/config.json && break; sleep 2; done
+          curl -fsS localhost:8081/ | grep -q "Bookable"
+          curl -fsS localhost:8081/config.json | grep -q bk_demo_member
+          curl -fsS localhost:8081/api/spaces -H "Authorization: Bearer bk_demo_member_maya_2026" | grep -q Fjord
       - if: failure()
-        run: docker logs app 2>&1 | tail -60
+        run: |
+          docker logs app 2>&1 | tail -60
+          docker logs demo 2>&1 | tail -60 || true

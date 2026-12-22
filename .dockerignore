@@ -4,3 +4,5 @@ var
 tests
 .env.local
 .phpunit.cache
+demo
+.github

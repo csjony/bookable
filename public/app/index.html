@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bookable: rooms and desks</title>
+<meta name="description" content="Book meeting rooms and desks without double bookings. Symfony, Doctrine and PostgreSQL exclusion constraints.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23127a5a'/%3E%3Cpath d='M9 11h14v12H9z M9 15h14 M13 9v4 M19 9v4' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+<div id="demo-banner" class="demo-banner" hidden>Live demo of <a href="https://github.com/csjony/bookable">Bookable</a> (Symfony, Doctrine, PostgreSQL). The data resets each time the server wakes up.</div>
+
+<section id="signin" class="signin" hidden>
+  <form class="card signin-card" id="signin-form">
+    <div class="brand"><span class="mark">B</span> Bookable</div>
+    <p class="muted">Meeting rooms and desks for the whole office, without double bookings.</p>
+    <div id="demo-buttons" class="stack"></div>
+    <div id="or" class="or" hidden>or use an API token</div>
+    <label>API token <input id="token" type="password" autocomplete="off"></label>
+    <button type="submit">Sign in</button>
+    <p id="signin-error" class="error" role="alert"></p>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header class="topbar">
+    <div class="brand"><span class="mark">B</span> Bookable</div>
+    <span class="spacer"></span>
+    <span id="who" class="muted"></span>
+    <button id="signout" type="button" class="ghost">Sign out</button>
+  </header>
+  <div class="layout">
+    <aside class="side">
+      <div class="seg" role="group" aria-label="Kind">
+        <button type="button" data-kind="" class="on">All</button>
+        <button type="button" data-kind="room">Rooms</button>
+        <button type="button" data-kind="desk">Desks</button>
+      </div>
+      <label class="inline">People <input id="capacity" type="number" min="1" max="50" value="1"></label>
+      <ul id="spaces" class="spaces"></ul>
+      <button id="add-space" type="button" class="ghost wide">Add a space (admins)</button>
+      <h3>My bookings</h3>
+      <ul id="mine" class="mine"></ul>
+    </aside>
+    <main class="main">
+      <div class="space-head">
+        <div>
+          <h1 id="space-name">Pick a space</h1>
+          <p id="space-meta" class="muted"></p>
+        </div>
+        <div class="day">
+          <button type="button" id="prev" aria-label="Previous day">‹</button>
+          <button type="button" id="today">Today</button>
+          <button type="button" id="next" aria-label="Next day">›</button>
+          <input id="date" type="date" aria-label="Day">
+        </div>
+      </div>
+      <p id="day-title" class="day-title"></p>
+      <div id="timeline" class="timeline" aria-label="Day timeline"></div>
+      <p class="muted small">Click a free slot to book it. Times are shown in the space's time zone.</p>
+      <p id="error" class="error banner" role="alert" hidden></p>
+    </main>
+  </div>
+</div>
+
+<dialog id="book-dialog">
+  <form method="dialog" id="book-form" class="dialog-form">
+    <h2 id="book-title">Book</h2>
+    <label>What for <input id="b-title" maxlength="120" required placeholder="Team stand-up"></label>
+    <div class="row">
+      <label>From <select id="b-start"></select></label>
+      <label>To <select id="b-end"></select></label>
+      <label>People <input id="b-people" type="number" min="1" value="1"></label>
+    </div>
+    <ul id="b-errors" class="error"></ul>
+    <footer><button value="cancel" type="button" id="b-cancel">Cancel</button><button class="primary" type="submit" id="b-save">Book</button></footer>
+  </form>
+</dialog>
+
+<dialog id="space-dialog">
+  <form method="dialog" id="space-form" class="dialog-form">
+    <h2>Add a space</h2>
+    <div class="row">
+      <label>Name <input id="s-name" required maxlength="80" placeholder="Orbit"></label>
+      <label>Kind <select id="s-kind"><option value="room">Room</option><option value="desk">Desk</option></select></label>
+      <label>Seats <input id="s-cap" type="number" min="1" value="4"></label>
+    </div>
+    <label>Where <input id="s-where" required maxlength="120" placeholder="Floor 4, by the lifts"></label>
+    <div class="row">
+      <label>Opens <input id="s-open" type="time" value="08:00"></label>
+      <label>Closes <input id="s-close" type="time" value="20:00"></label>
+      <label>Time zone <input id="s-zone" value="Europe/Berlin"></label>
+    </div>
+    <ul id="s-errors" class="error"></ul>
+    <footer><button type="button" id="s-cancel">Cancel</button><button class="primary" type="submit">Add space</button></footer>
+  </form>
+</dialog>
+<script type="module" src="/app/app.js"></script>
+</body>
+</html>

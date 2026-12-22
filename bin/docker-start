@@ -1,0 +1,35 @@
+#!/bin/sh
+# Container start: migrate, load the demo data when APP_DEMO=1, then serve.
+#
+# On hosts that give each database its own URL, set DATABASE_URL. For the
+# public demo on Render + Neon, the URL is built from NEON_HOST, NEON_USER,
+# NEON_PASSWORD and DEMO_DB so several demos can share one Neon project.
+set -eu
+
+if [ -z "${DATABASE_URL:-}" ] && [ -n "${NEON_HOST:-}" ]; then
+  DATABASE_URL="postgresql://${NEON_USER}:${NEON_PASSWORD}@${NEON_HOST}/${DEMO_DB:-bookable}?sslmode=${NEON_SSLMODE:-require}&serverVersion=17&charset=utf8"
+  export DATABASE_URL
+fi
+# Render tells the app which port to listen on.
+if [ -n "${PORT:-}" ]; then
+  export SERVER_NAME=":${PORT}"
+fi
+
+# A sleeping free-tier database can take a few seconds to wake up.
+tries=0
+until php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration; do
+  tries=$((tries + 1))
+  [ "$tries" -ge 20 ] && exit 1
+  sleep 3
+done
+if [ "${APP_DEMO:-0}" = "1" ]; then
+  php bin/console app:demo:reset
+fi
+
+for config in /etc/frankenphp/Caddyfile /etc/caddy/Caddyfile; do
+  if [ -f "$config" ]; then
+    exec frankenphp run --config "$config"
+  fi
+done
+echo "No Caddyfile found" >&2
+exit 1

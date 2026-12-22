@@ -1,12 +1,18 @@
 # Bookable
 
-Bookable is a room and desk booking API for an office. People find a free space, book it, and cancel it; the API makes sure a space is never booked twice and that nobody holds two spaces at once, even when two requests arrive in the same millisecond.
+Bookable is a room and desk booking app for an office: a JSON API with a small web app on top. People find a free space, book it, and cancel it; the API makes sure a space is never booked twice and that nobody holds two spaces at once, even when two requests arrive in the same millisecond.
 
 - **PHP 8.4, Symfony 7.4 LTS** (attribute routing, `MapRequestPayload` DTOs with validation, access-token security)
 - **Doctrine ORM 3** and migrations on **PostgreSQL**, with exclusion constraints doing the hard part
 - **PHPUnit 12** against a real database, **PHPStan** level 8, a FrankenPHP production image
 
 > Portfolio project, built with AI-assisted engineering.
+
+## Demo
+
+**[See Bookable in action](https://csjony.github.io/bookable/)**: screenshots of the web app taken on every push, and a link to the live app once it is hosted. In demo mode (`APP_DEMO=1`) the app loads an office with rooms, desks and other people's bookings at every start, and the sign-in page offers one-click demo users.
+
+[![A room's day in Bookable, with booked and free time](https://csjony.github.io/bookable/shots/day.png)](https://csjony.github.io/bookable/)
 
 ## No double bookings, by construction
 
@@ -79,8 +85,11 @@ Errors are RFC 9457 problem details; invalid bodies list each field.
 docker run -d --name bookable-db -e POSTGRES_USER=bookable -e POSTGRES_PASSWORD=bookable -p 5435:5432 postgres:18-alpine
 composer install
 php bin/console doctrine:migrations:migrate
-php -S 127.0.0.1:8000 -t public
+APP_DEMO=1 php bin/console app:demo:reset      # optional: demo office and two demo tokens
+php -S 127.0.0.1:8000 -t public public/index.php   # web app on http://127.0.0.1:8000
 ```
+
+The Docker image migrates on start (`bin/docker-start`), listens on `$PORT` when a host sets it, and with `APP_DEMO=1` reloads the demo data each time it starts.
 
 ## Tests and checks
 
@@ -97,7 +106,9 @@ Tests run at a fixed moment through Symfony's `MockClock`, so "in the past" and 
 
 ```
 src/Booking/       BookingPolicy (pure rules), BookingService (book, cancel, availability)
-src/Controller/    spaces and bookings endpoints
+src/Controller/    spaces and bookings endpoints, the web app's page and demo config
+src/Command/       app:token:create, app:demo:reset
+public/app/        the web app (plain JavaScript, no build step)
 src/Dto/           request bodies with validation
 src/Entity/        Space, Booking, ApiToken
 src/Security/      access-token handler

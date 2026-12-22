@@ -18,3 +18,5 @@ RUN composer dump-autoload --classmap-authoritative --no-dev \
 
 ENV SERVER_ROOT=/app/public
 USER www-data
+# Migrates (and on the demo, reloads demo data) before serving; see bin/docker-start.
+CMD ["/app/bin/docker-start"]

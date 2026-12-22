@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bookable: book rooms and desks without double bookings</title>
+<meta name="description" content="Bookable is a room and desk booking app built with PHP, Symfony, Doctrine and PostgreSQL exclusion constraints.">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./">Bookable <small>room and desk booking</small></a>
+  <nav><a href="https://github.com/csjony/bookable">Source on GitHub</a></nav>
+</div></header>
+<main class="wrap">
+  <section class="hero">
+    <h1>Book a room in two clicks. Never double-booked.</h1>
+    <p>Bookable is an office booking app: a day timeline per room or desk, opening hours in the space's own time zone, rules with clear reasons, and PostgreSQL exclusion constraints that make a double booking impossible even under load.</p>
+    <p id="live" style="margin-top:18px" hidden><a id="live-link" href="#"><button class="primary" type="button">Open the live app</button></a>
+      <span class="muted" style="font-size:13px;margin-left:8px">It runs on a free server that sleeps when idle, so the first visit can take about a minute. One click signs you in as a demo user.</span></p>
+    <div class="chips"><span class="chip">PHP 8.4</span><span class="chip">Symfony 7.4</span><span class="chip">Doctrine ORM 3</span><span class="chip">PostgreSQL exclusion constraints</span><span class="chip">FrankenPHP</span><span class="chip">PHPStan level 8</span></div>
+  </section>
+  <section>
+    <div class="shots">
+      <figure><img src="shots/day.png" alt="A room's day: booked and free time"><figcaption>A room's day: booked slots, and free time you can click to book</figcaption></figure>
+      <figure><img src="shots/conflict.png" alt="Booking over another booking is refused with the reason"><figcaption>Overlapping a booking is refused, with the exact clash</figcaption></figure>
+      <figure><img src="shots/desks.png" alt="Desks for the day"><figcaption>Desks work the same way, for a whole working day</figcaption></figure>
+      <figure><img src="shots/sign-in.png" alt="Sign-in with demo users"><figcaption>One-click demo sign-in, or any API token</figcaption></figure>
+    </div>
+  </section>
+</main>
+<footer class="wrap">Bookable is a portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering. MIT licensed.</footer>
+<script>
+  // Set by the Demo site workflow once the app is hosted.
+  fetch('live.json').then((r) => r.ok ? r.json() : null).then((c) => {
+    if (c && c.url) { document.getElementById('live-link').href = c.url; document.getElementById('live').hidden = false; }
+  }).catch(() => {});
+</script>
+</body>
+</html>
