@@ -14,10 +14,10 @@ await page.getByRole('button', { name: /Maya/ }).click();
 await page.locator('.slot.busy').first().waitFor();
 await page.screenshot({ path: `${out}/day.png` });
 
-// Try to book over an existing booking: the database refuses, the app explains.
+// Ask for more people than the room holds: the rules refuse it, with the reason.
 await page.locator('.slot.free').first().click();
-await page.getByLabel('What for').fill('Interview');
-await page.locator('#b-end').selectOption({ index: 7 });
+await page.getByLabel('What for').fill('Team lunch');
+await page.getByLabel('People').fill('9');
 await page.getByRole('button', { name: 'Book', exact: true }).click();
 await page.locator('#b-errors li').first().waitFor();
 await page.screenshot({ path: `${out}/conflict.png` });
