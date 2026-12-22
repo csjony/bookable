@@ -7,8 +7,8 @@ namespace App\Controller;
 use App\Command\DemoResetCommand;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /** Serves the booking web app (public/app) and tells it whether this is the demo. */
@@ -23,13 +23,12 @@ final class HomeController extends AbstractController
     }
 
     #[Route('/', methods: ['GET'])]
-    public function home(): BinaryFileResponse
+    public function home(): Response
     {
-        $response = new BinaryFileResponse($this->page);
-        $response->headers->set('Content-Type', 'text/html; charset=UTF-8');
-        $response->headers->set('Cache-Control', 'no-cache');
-
-        return $response;
+        return new Response((string) file_get_contents($this->page), headers: [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Cache-Control' => 'no-cache',
+        ]);
     }
 
     /** Public: the demo's sign-in buttons. Empty outside the demo. */

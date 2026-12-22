@@ -43,6 +43,8 @@ final class DemoResetCommand
         }
 
         $this->em->getConnection()->executeStatement('TRUNCATE bookings, spaces, api_tokens RESTART IDENTITY CASCADE');
+        // Forget entities loaded before the wipe; their ids are about to be reused.
+        $this->em->clear();
 
         $zone = 'Europe/Berlin';
         $allWeek = [1, 2, 3, 4, 5, 6, 7];
