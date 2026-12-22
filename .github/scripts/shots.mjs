@@ -21,7 +21,7 @@ await page.locator('#b-people').fill('40');
 await page.getByRole('button', { name: 'Book', exact: true }).click();
 await page.locator('#b-errors li').first().waitFor();
 await page.screenshot({ path: `${out}/conflict.png` });
-await page.getByRole('button', { name: 'Cancel' }).click();
+await page.locator('#b-cancel').click();
 
 await page.getByRole('button', { name: 'Desks' }).click();
 await page.locator('.spaces button').first().waitFor();
