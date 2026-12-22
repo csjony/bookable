@@ -48,6 +48,7 @@ final class DemoResetCommand
         $allWeek = [1, 2, 3, 4, 5, 6, 7];
         $open = new \DateTimeImmutable('08:00');
         $close = new \DateTimeImmutable('20:00');
+        /** @var array<string, Space> $spaces */
         $spaces = [];
         foreach ([
             ['Fjord', SpaceKind::Room, 6, 'Floor 2, by the kitchen'],
