@@ -26,20 +26,6 @@ await go('rooms', 'Rooms');
 await page.locator('.blk').first().waitFor();
 await shot('rooms');
 
-// Ask for more people than the room holds: the rules refuse it, with the reason.
-const track = page.locator('.tl-track').first();
-const box = await track.boundingBox();
-await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
-await page.mouse.down();
-await page.mouse.move(box.x + box.width * 0.97, box.y + box.height / 2, { steps: 5 });
-await page.mouse.up();
-await page.getByLabel('What for').fill('Team lunch');
-await page.getByLabel('People').fill('40');
-await page.getByRole('button', { name: 'Book', exact: true }).click();
-await page.locator('#book-errors .note').waitFor();
-await shot('booking-rules');
-await page.keyboard.press('Escape');
-
 await go('desks', 'Desks');
 await page.locator('.desk').first().waitFor();
 await shot('desks');
@@ -47,6 +33,18 @@ await shot('desks');
 await go('find', 'Find a room');
 await page.locator('#find-out .result, #find-out .panel').first().waitFor();
 await shot('find');
+
+// Ask for more people than the room holds: the rules refuse it, with the reason.
+const book = page.locator('[data-book], [data-later]').first();
+if (await book.count()) {
+  await book.click();
+  await page.getByLabel('What for').fill('Team lunch');
+  await page.getByLabel('People').fill('40');
+  await page.getByRole('button', { name: 'Book', exact: true }).click();
+  await page.locator('#book-errors .note').waitFor();
+  await shot('booking-rules');
+  await page.keyboard.press('Escape');
+}
 
 await go('mine', 'My bookings');
 await shot('my-bookings');
