@@ -67,8 +67,8 @@ jobs:
             -e NEON_URL="postgresql://bookable:bookable@db:5432/postgres?sslmode=disable" -e DEMO_DB=bookable bookable:ci
           for i in $(seq 1 30); do curl -fs -o /dev/null localhost:8081/config.json && break; sleep 2; done
           curl -fsS localhost:8081/ | grep -q "Bookable"
-          curl -fsS localhost:8081/config.json | grep -q bk_demo_member
-          curl -fsS localhost:8081/api/spaces -H "Authorization: Bearer bk_demo_member_maya_2026" | grep -q Fjord
+          curl -fsS localhost:8081/config.json | grep -q bk_demo_maya_2026
+          curl -fsS localhost:8081/api/spaces -H "Authorization: Bearer bk_demo_maya_2026" | grep -q Fjord
       - if: failure()
         run: |
           docker logs app 2>&1 | tail -60
