@@ -10,6 +10,8 @@ Bookable is a room and desk booking app for an office: a JSON API with a small w
 
 ## Demo
 
+**[Open the live app](https://bookable-demo.onrender.com/)**: runs on a free server that sleeps when idle, so the first visit can take about a minute. The data is made up and resets when it restarts.
+
 **[See Bookable in action](https://csjony.github.io/bookable/)**: screenshots of the web app taken on every push, and a link to the live app once it is hosted. In demo mode (`APP_DEMO=1`) the app loads an office with rooms, desks and other people's bookings at every start, and the sign-in page offers one-click demo users.
 
 [![A room's day in Bookable, with booked and free time](https://csjony.github.io/bookable/shots/day.png)](https://csjony.github.io/bookable/)
