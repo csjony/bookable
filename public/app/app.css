@@ -136,3 +136,4 @@ td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: mi
 body:has(#demo-banner:not([hidden])) .side { height: calc(100vh - 31px); top: 31px; }
 .tl-hours span:last-child { transform: translateX(-100%); }
 #find-form label { align-self: end; }
+body:has(#demo-banner:not([hidden])) .demo-banner { position: sticky; top: 0; z-index: 40; }
