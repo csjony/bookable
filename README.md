@@ -1,12 +1,48 @@
+<div align="center">
+
 # Bookable
 
-Bookable runs room and desk booking for an office: a JSON API with a web app on top. People see every room's day on one timeline and drag to book, pick a desk on the floor plan near their team, ask for the smallest free room that fits and has the right kit, and repeat a meeting weekly. Rooms nobody checks into within 15 minutes go back to everyone, and the office manager sees how the space is really used. Underneath, PostgreSQL makes sure a space is never booked twice and that nobody holds two rooms (or two desks) at once, even when two requests arrive in the same millisecond.
+**Room and desk booking for an office in Symfony and PostgreSQL, where the database itself makes double bookings impossible.**
 
-- **PHP 8.4, Symfony 7.4 LTS** (attribute routing, `MapRequestPayload` DTOs with validation, access-token security)
-- **Doctrine ORM 3** and migrations on **PostgreSQL**, with exclusion constraints doing the hard part
-- **PHPUnit 12** against a real database, **PHPStan** level 8, a FrankenPHP production image
+<p><a href="https://bookable-demo.onrender.com/"><img alt="Live app" src="https://img.shields.io/badge/Live%20app-open-0f766e?style=for-the-badge"></a>
+<a href="https://csjony.github.io/bookable/"><img alt="Demo site" src="https://img.shields.io/badge/Demo%20site-see%20it%20run-1e293b?style=for-the-badge"></a></p>
 
-> Portfolio project, built with AI-assisted engineering.
+<p><a href="https://github.com/csjony/bookable/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/csjony/bookable/actions/workflows/ci.yml/badge.svg"></a>
+<a href="https://github.com/csjony/bookable/actions/workflows/pages.yml"><img alt="Demo site build" src="https://github.com/csjony/bookable/actions/workflows/pages.yml/badge.svg"></a><br>
+<img alt="PHP 8.4" src="https://img.shields.io/badge/PHP%208.4-777BB4?style=flat-square&logo=php&logoColor=white">
+<img alt="Symfony 7.4" src="https://img.shields.io/badge/Symfony%207.4-000000?style=flat-square&logo=symfony&logoColor=white">
+<img alt="Doctrine ORM 3" src="https://img.shields.io/badge/Doctrine%20ORM%203-FC6A31?style=flat-square">
+<img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white">
+<img alt="PHPStan level 8" src="https://img.shields.io/badge/PHPStan%20level%208-4F5B93?style=flat-square">
+<img alt="PHPUnit 12" src="https://img.shields.io/badge/PHPUnit%2012-3C9CD7?style=flat-square">
+<img alt="license MIT" src="https://img.shields.io/badge/license%20MIT-64748b?style=flat-square"></p>
+
+</div>
+
+> Portfolio project, built with AI-assisted engineering. I designed it, reviewed every file and can walk through any part of it.
+
+![Bookable walkthrough: today's timeline, rooms, desks on the floor plan, find a room, my bookings and insights](docs/walkthrough.gif)
+
+The live app runs on a free server that sleeps when idle, so the first visit can take about a minute; the data is made up and resets when it restarts. The demo site opens instantly: screenshots CI takes of the running app on every push.
+
+## For reviewers
+
+**What it shows, in 30 seconds**
+
+- PostgreSQL exclusion constraints (`EXCLUDE USING gist` over time ranges) that make overlapping bookings impossible, even under concurrent requests.
+- A booking policy that explains refusals, shared by single and weekly bookings.
+- No-show release: rooms nobody checks into within 15 minutes go back to everyone.
+- Symfony done properly: attribute routing, validated DTOs, access-token security, PHPStan level 8 and API tests against a real database.
+
+**Code worth reading**
+
+| File | Why |
+| --- | --- |
+| [`migrations/Version20261221000000.php`](migrations/Version20261221000000.php#L55) | The exclusion constraints that rule out double bookings |
+| [`src/Booking/BookingService.php`](src/Booking/BookingService.php) | Booking, weekly series, moves, check-in and no-show release |
+| [`src/Booking/BookingPolicy.php`](src/Booking/BookingPolicy.php) | Booking rules that return reasons, not just a no |
+| [`src/Insights/Insights.php`](src/Insights/Insights.php) | Usage insights in SQL |
+| [`tests/Api/BookingApiTest.php`](tests/Api/BookingApiTest.php) | API tests against PostgreSQL |
 
 ## Demo
 
