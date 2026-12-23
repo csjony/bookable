@@ -56,8 +56,8 @@ jobs:
           docker run -d --name db --network bk -e POSTGRES_USER=bookable -e POSTGRES_PASSWORD=bookable postgres:18-alpine
           sleep 5
           url="postgresql://bookable:bookable@db:5432/bookable?serverVersion=18&charset=utf8"
-          docker run -d --name app --network bk -p 8080:80 -e DATABASE_URL="$url" -e APP_SECRET=$(openssl rand -hex 16) \
-            -e SERVER_NAME=:80 bookable:ci
+          docker run -d --name app --network bk -p 8080:8000 -e DATABASE_URL="$url" -e APP_SECRET=$(openssl rand -hex 16) \
+            bookable:ci
           for i in $(seq 1 30); do curl -fsS -o /dev/null -w '%{http_code}\n' localhost:8080/api/spaces -H 'Authorization: Bearer nope' | grep -q 401 && break; sleep 2; done
           token=$(docker exec app php bin/console app:token:create ci@example.com --admin | tail -1 | tr -d ' ')
           curl -fsS localhost:8080/api/spaces -H "Authorization: Bearer $token"
