@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bookable: book rooms and desks without double bookings</title>
+<meta name="description" content="Bookable is a room and desk booking app built with PHP, Symfony, Doctrine and PostgreSQL exclusion constraints.">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./">Bookable <small>room and desk booking</small></a>
+  <nav><a href="https://github.com/csjony/bookable">Source on GitHub</a></nav>
+</div></header>
+<main class="wrap">
+  <section class="hero">
+    <h1>Rooms and desks for a whole office. Never double-booked.</h1>
+    <p>Bookable runs room and desk booking for an office, shown here as a 22-person company on two floors. People see every room's day on one timeline and drag to book, pick a desk on the floor plan next to their team, let it find the smallest free room with the right kit, and repeat a meeting weekly. Rooms nobody checks into are released after 15 minutes, and the office manager sees how the space is really used. PostgreSQL exclusion constraints make a double booking impossible even under load.</p>
+    <p id="live" style="margin-top:18px" hidden><a id="live-link" href="#"><button class="primary" type="button">Open the live app</button></a>
+      <span class="muted" style="font-size:13px;margin-left:8px">It runs on a free server that sleeps when idle, so the first visit can take about a minute. One click signs you in as a demo user.</span></p>
+    <div class="chips"><span class="chip">PHP 8.4</span><span class="chip">Symfony 7.4</span><span class="chip">Doctrine ORM 3</span><span class="chip">PostgreSQL exclusion constraints</span><span class="chip">FrankenPHP</span><span class="chip">PHPStan level 8</span></div>
+  </section>
+  <section>
+    <div class="shots">
+      <figure><img src="shots/today.png" alt="Maya's day: her next meeting with check-in, her desk, who from her team is in, and a room in one click"><figcaption>Maya's day: her next meeting with check-in, her desk, who from her team is in, and a room in one click</figcaption></figure>
+      <figure><img src="shots/rooms.png" alt="Every room's day on one timeline: drag across a free stretch to book it; other people's meetings show only as busy"><figcaption>Every room's day on one timeline: drag across a free stretch to book it; other people's meetings show only as busy</figcaption></figure>
+      <figure><img src="shots/booking-rules.png" alt="A booking that breaks a rule is refused, with the reason"><figcaption>A booking that breaks a rule is refused, with the reason</figcaption></figure>
+      <figure><img src="shots/desks.png" alt="The floor plan: free desks in green, colleagues by name, grouped by team"><figcaption>The floor plan: free desks in green, colleagues by name, grouped by team</figcaption></figure>
+      <figure><img src="shots/find.png" alt="Find a room: free for the whole time, fits everyone, has the kit, smallest first"><figcaption>Find a room: free for the whole time, fits everyone, has the kit, smallest first</figcaption></figure>
+      <figure><img src="shots/my-bookings.png" alt="My bookings: check in, change the time, cancel one week or the whole series"><figcaption>My bookings: check in, change the time, cancel one week or the whole series</figcaption></figure>
+      <figure><img src="shots/insights.png" alt="For the office manager: room use by hour, desks by weekday, no-shows, and rooms too big for their meetings"><figcaption>For the office manager: room use by hour, desks by weekday, no-shows, and rooms too big for their meetings</figcaption></figure>
+      <figure><img src="shots/sign-in.png" alt="One-click demo sign-in as anyone, or any API token"><figcaption>One-click demo sign-in as anyone, or any API token</figcaption></figure>
+    </div>
+  </section>
+</main>
+<footer class="wrap">Bookable is a portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering. MIT licensed.</footer>
+<script>
+  // Set by the Demo site workflow once the app is hosted.
+  fetch('live.json').then((r) => r.ok ? r.json() : null).then((c) => {
+    if (c && c.url) { document.getElementById('live-link').href = c.url; document.getElementById('live').hidden = false; }
+  }).catch(() => {});
+</script>
+</body>
+</html>
