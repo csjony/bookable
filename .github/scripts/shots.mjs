@@ -38,9 +38,10 @@ await shot('find');
 const book = page.locator('[data-book], [data-later]').first();
 if (await book.count()) {
   await book.click();
-  await page.getByLabel('What for').fill('Team lunch');
-  await page.getByLabel('People').fill('40');
-  await page.getByRole('button', { name: 'Book', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('What for').fill('Team lunch');
+  await dialog.getByLabel('People').fill('40');
+  await dialog.getByRole('button', { name: 'Book', exact: true }).click();
   await page.locator('#book-errors .note').waitFor();
   await shot('booking-rules');
   await page.keyboard.press('Escape');
