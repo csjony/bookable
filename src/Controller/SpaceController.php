@@ -93,16 +93,6 @@ final class SpaceController extends AbstractController
     /** @return array<string, mixed> */
     private function view(Space $s): array
     {
-        return [
-            'id' => $s->getId(),
-            'name' => $s->getName(),
-            'kind' => $s->getKind()->value,
-            'capacity' => $s->getCapacity(),
-            'location' => $s->getLocation(),
-            'time_zone' => $s->zone()->getName(),
-            'opens_at' => $s->getOpensAt()->format('H:i'),
-            'closes_at' => $s->getClosesAt()->format('H:i'),
-            'open_days' => $s->getOpenDays(),
-        ];
+        return $s->toArray();
     }
 }

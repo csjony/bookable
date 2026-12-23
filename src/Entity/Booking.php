@@ -16,6 +16,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: BookingRepository::class)]
 #[ORM\Table(name: 'bookings')]
 #[ORM\Index(name: 'bookings_owner_start', columns: ['owner_email', 'starts_at'])]
+#[ORM\Index(name: 'bookings_series', columns: ['series_id'])]
 class Booking
 {
     #[ORM\Id]
@@ -31,6 +32,20 @@ class Booking
 
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $cancelledAt = null;
+
+    /** Copied from the space, so the database can allow one room and one desk per person at a time. */
+    #[ORM\Column(length: 10, enumType: SpaceKind::class)]
+    private SpaceKind $kind;
+
+    #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $checkedInAt = null;
+
+    #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $releasedAt = null;
+
+    /** Bookings made together as a weekly series share this id. */
+    #[ORM\Column(length: 36, nullable: true)]
+    private ?string $seriesId = null;
 
     public function __construct(
         #[ORM\ManyToOne]
@@ -49,6 +64,67 @@ class Booking
         ?\DateTimeImmutable $createdAt = null,
     ) {
         $this->createdAt = $createdAt ?? new \DateTimeImmutable();
+        $this->kind = $space->getKind();
+    }
+
+    public function checkIn(\DateTimeImmutable $at): void
+    {
+        $this->checkedInAt = $at;
+    }
+
+    public function release(\DateTimeImmutable $at): void
+    {
+        $this->status = BookingStatus::Released;
+        $this->releasedAt = $at;
+    }
+
+    public function moveTo(\DateTimeImmutable $start, \DateTimeImmutable $end): void
+    {
+        $this->startsAt = $start;
+        $this->endsAt = $end;
+    }
+
+    public function partOf(?string $seriesId): self
+    {
+        $this->seriesId = $seriesId;
+
+        return $this;
+    }
+
+    public function getKind(): SpaceKind
+    {
+        return $this->kind;
+    }
+
+    public function getCheckedInAt(): ?\DateTimeImmutable
+    {
+        return $this->checkedInAt;
+    }
+
+    public function getReleasedAt(): ?\DateTimeImmutable
+    {
+        return $this->releasedAt;
+    }
+
+    public function getSeriesId(): ?string
+    {
+        return $this->seriesId;
+    }
+
+    /** Rooms must be checked into between 15 minutes before and 15 minutes after the start. */
+    public function needsCheckIn(): bool
+    {
+        return SpaceKind::Room === $this->kind && null === $this->checkedInAt;
+    }
+
+    public function checkInOpensAt(): \DateTimeImmutable
+    {
+        return $this->startsAt->modify('-15 minutes');
+    }
+
+    public function releasesAt(): \DateTimeImmutable
+    {
+        return $this->startsAt->modify('+15 minutes');
     }
 
     public function cancel(\DateTimeImmutable $at): void
@@ -121,6 +197,15 @@ class Booking
             'starts_at' => $this->startsAt->setTimezone($zone)->format(\DATE_ATOM),
             'ends_at' => $this->endsAt->setTimezone($zone)->format(\DATE_ATOM),
             'status' => $this->status->value,
+            'kind' => $this->kind->value,
+            'location' => $this->space->getLocation(),
+            'floor' => $this->space->getFloor(),
+            'series_id' => $this->seriesId,
+            'checked_in_at' => $this->checkedInAt?->setTimezone($zone)->format(\DATE_ATOM),
+            'check_in' => $this->needsCheckIn() ? [
+                'opens_at' => $this->checkInOpensAt()->setTimezone($zone)->format(\DATE_ATOM),
+                'releases_at' => $this->releasesAt()->setTimezone($zone)->format(\DATE_ATOM),
+            ] : null,
         ];
     }
 }

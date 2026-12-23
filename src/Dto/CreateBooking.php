@@ -19,6 +19,9 @@ final class CreateBooking
         public string $title = '',
         #[Assert\Positive]
         public int $attendees = 1,
+        /** 1 for a single booking, up to 12 to repeat it weekly. */
+        #[Assert\Range(min: 1, max: 12)]
+        public int $weeks = 1,
     ) {
     }
 }

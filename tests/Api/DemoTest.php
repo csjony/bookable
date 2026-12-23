@@ -45,14 +45,31 @@ final class DemoTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $names = array_column(json_decode((string) $this->client->getResponse()->getContent(), true), 'name');
         self::assertContains('Fjord', $names);
-        self::assertCount(6, $names);
+        self::assertCount(28, $names);
 
         $this->client->request('GET', '/api/bookings/mine', server: ['HTTP_AUTHORIZATION' => 'Bearer '.DemoResetCommand::MEMBER_TOKEN]);
         self::assertResponseIsSuccessful();
         self::assertNotEmpty(json_decode((string) $this->client->getResponse()->getContent(), true));
 
+        $db = $this->em->getConnection();
+        $count = (int) $db->fetchOne('SELECT count(*) FROM bookings');
+        self::assertGreaterThan(800, $count);
+        // History has no-shows, the weeks ahead have none, and every booking passed the constraints.
+        self::assertGreaterThan(20, (int) $db->fetchOne("SELECT count(*) FROM bookings WHERE status = 'released'"));
+        self::assertSame(0, (int) $db->fetchOne("SELECT count(*) FROM bookings WHERE status = 'released' AND starts_at > '2027-01-04 08:00:00+00'"));
+
+        $admin = ['HTTP_AUTHORIZATION' => 'Bearer '.DemoResetCommand::ADMIN_TOKEN];
+        $this->client->request('GET', '/api/insights', server: $admin);
+        self::assertResponseIsSuccessful();
+        $insights = json_decode((string) $this->client->getResponse()->getContent(), true);
+        self::assertGreaterThan(0.1, $insights['totals']['no_show_rate']);
+        self::assertContains(true, array_column($insights['rooms'], 'oversized'));
+        $this->client->request('GET', '/api/desks?date=2027-01-05', server: $admin);
+        self::assertNotEmpty(array_filter(array_column(json_decode((string) $this->client->getResponse()->getContent(), true)['desks'], 'booking')));
+
         // Running it again starts over instead of piling up.
         self::assertSame(Command::SUCCESS, $this->resetDemo(true));
-        self::assertSame(8, (int) $this->em->getConnection()->fetchOne('SELECT count(*) FROM bookings'));
+        self::assertSame($count, (int) $db->fetchOne('SELECT count(*) FROM bookings'));
+
     }
 }

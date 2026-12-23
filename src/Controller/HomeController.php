@@ -35,9 +35,10 @@ final class HomeController extends AbstractController
     #[Route('/config.json', methods: ['GET'])]
     public function config(): JsonResponse
     {
-        return $this->json(['demo' => $this->demo ? [
-            ['label' => 'Maya (team member)', 'token' => DemoResetCommand::MEMBER_TOKEN],
-            ['label' => 'Office manager (admin)', 'token' => DemoResetCommand::ADMIN_TOKEN],
-        ] : []]);
+        return $this->json(['demo' => $this->demo ? array_map(fn (array $p) => [
+            'name' => $p[1],
+            'about' => $p[2],
+            'token' => DemoResetCommand::tokenFor($p[0]),
+        ], DemoResetCommand::SIGN_INS) : []]);
     }
 }

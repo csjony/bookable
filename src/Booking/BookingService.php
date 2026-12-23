@@ -7,10 +7,12 @@ namespace App\Booking;
 use App\Entity\Booking;
 use App\Entity\BookingStatus;
 use App\Entity\Space;
+use App\Entity\SpaceKind;
 use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\Uid\Uuid;
 
 final class BookingService
 {
@@ -28,38 +30,161 @@ final class BookingService
         \DateTimeImmutable $end,
         string $title,
         int $attendees,
+        ?string $seriesId = null,
     ): Booking {
         $problems = $this->policy->check($space, $start, $end, $attendees, $this->clock->now());
         if ([] !== $problems) {
             throw new BookingException(422, 'The booking breaks a rule.', $problems);
         }
-
-        $booking = new Booking($space, $owner, $start, $end, trim($title), $attendees, $this->clock->now());
+        $booking = (new Booking($space, $owner, $start, $end, trim($title), $attendees, $this->clock->now()))->partOf($seriesId);
         $em = $this->em();
         try {
             $em->persist($booking);
             $em->flush();
         } catch (DriverException $e) {
-            // 23P01: exclusion_violation. The constraints are the single source of truth,
-            // so two requests racing for the same slot can't both win.
-            if ('23P01' !== $e->getSQLState()) {
-                throw $e;
-            }
-            $this->registry->resetManager();
-            if (str_contains($e->getMessage(), 'bookings_owner_no_overlap')) {
-                throw new BookingException(409, 'You already have a booking at that time.', [new Violation('owner_busy', 'You can hold one space at a time.')]);
-            }
-            throw new BookingException(409, sprintf('%s is already booked for part of that time.', $space->getName()), $this->taken($space, $start, $end));
+            $this->explainOverlap($e, $space, $start, $end);
         }
 
         return $booking;
     }
 
+    /**
+     * The same time on the same weekday for a number of weeks. Weeks that can't be booked
+     * (taken, closed, too far ahead) are skipped and listed, the rest are booked.
+     *
+     * @return array{series_id: string, booked: list<Booking>, skipped: list<array{date: string, reason: string}>}
+     */
+    public function bookWeekly(
+        Space $space,
+        string $owner,
+        \DateTimeImmutable $start,
+        \DateTimeImmutable $end,
+        string $title,
+        int $attendees,
+        int $weeks,
+    ): array {
+        $seriesId = Uuid::v7()->toRfc4122();
+        $spaceId = $space->getId();
+        $zone = $space->zone();
+        $booked = [];
+        $skipped = [];
+        for ($week = 0; $week < $weeks; ++$week) {
+            // Keep the wall-clock time across daylight saving changes.
+            $s = $start->setTimezone($zone)->modify("+$week weeks");
+            $e = $end->setTimezone($zone)->modify("+$week weeks");
+            // A failed insert resets the entity manager, so look the space up again each time.
+            $current = $this->em()->find(Space::class, $spaceId);
+            \assert($current instanceof Space);
+            try {
+                $booked[] = $this->book($current, $owner, $s, $e, $title, $attendees, $seriesId);
+            } catch (BookingException $ex) {
+                $reason = [] !== $ex->violations ? $ex->violations[0]->message : $ex->getMessage();
+                $skipped[] = ['date' => $s->format('Y-m-d'), 'reason' => $reason];
+            }
+        }
+        if ([] === $booked) {
+            throw new BookingException(409, 'None of those weeks could be booked.', array_map(
+                fn (array $w) => new Violation('skipped', $w['date'].': '.$w['reason']),
+                $skipped,
+            ));
+        }
+
+        return ['series_id' => $seriesId, 'booked' => $booked, 'skipped' => $skipped];
+    }
+
+    /** Change the times of a booking; the same rules and the same constraints apply. */
+    public function move(Booking $booking, string $actor, bool $isAdmin, \DateTimeImmutable $start, \DateTimeImmutable $end): Booking
+    {
+        $this->mustOwn($booking, $actor, $isAdmin, 'change');
+        if (BookingStatus::Confirmed !== $booking->getStatus()) {
+            throw new BookingException(409, 'Only a confirmed booking can be changed.');
+        }
+        if ($booking->getStartsAt() <= $this->clock->now()) {
+            throw new BookingException(409, 'This booking has started; it can no longer be moved.');
+        }
+        $space = $booking->getSpace();
+        $problems = $this->policy->check($space, $start, $end, $booking->getAttendees(), $this->clock->now());
+        if ([] !== $problems) {
+            throw new BookingException(422, 'The new times break a rule.', $problems);
+        }
+        $booking->moveTo($start, $end);
+        try {
+            $this->em()->flush();
+        } catch (DriverException $e) {
+            $this->explainOverlap($e, $space, $start, $end, $booking->getId());
+        }
+
+        return $booking;
+    }
+
+    public function checkIn(Booking $booking, string $actor): Booking
+    {
+        if ($booking->getOwnerEmail() !== $actor) {
+            throw new BookingException(403, 'Only the person who booked it can check in.');
+        }
+        if (BookingStatus::Released === $booking->getStatus()) {
+            throw new BookingException(409, 'Nobody checked in within 15 minutes, so the room was released.');
+        }
+        if (BookingStatus::Confirmed !== $booking->getStatus()) {
+            throw new BookingException(409, 'This booking is cancelled.');
+        }
+        if (null !== $booking->getCheckedInAt()) {
+            throw new BookingException(409, 'You have already checked in.');
+        }
+        $now = $this->clock->now();
+        if ($now < $booking->checkInOpensAt()) {
+            throw new BookingException(409, sprintf(
+                'Check-in opens at %s, 15 minutes before the start.',
+                $booking->checkInOpensAt()->setTimezone($booking->getSpace()->zone())->format('H:i'),
+            ));
+        }
+        if ($now >= $booking->getEndsAt()) {
+            throw new BookingException(409, 'This booking is over.');
+        }
+        $booking->checkIn($now);
+        $this->em()->flush();
+
+        return $booking;
+    }
+
+    /**
+     * Gives back rooms nobody checked into within 15 minutes of the start, so a meeting that
+     * didn't happen doesn't block the room all afternoon. Cheap enough to run on every request.
+     */
+    public function releaseNoShows(): int
+    {
+        $now = $this->clock->now();
+
+        return (int) $this->em()->getConnection()->executeStatement(
+            "UPDATE bookings SET status = 'released', released_at = starts_at + interval '15 minutes'
+             WHERE status = 'confirmed' AND kind = 'room' AND checked_in_at IS NULL AND starts_at <= ?",
+            [$now->modify('-15 minutes')->format(\DATE_ATOM)],
+        );
+    }
+
+    /** Cancel the bookings of a series that haven't started yet. */
+    public function cancelSeries(string $seriesId, string $actor, bool $isAdmin): int
+    {
+        $now = $this->clock->now();
+        $n = 0;
+        foreach ($this->em()->getRepository(Booking::class)->findBy(['seriesId' => $seriesId, 'status' => BookingStatus::Confirmed]) as $b) {
+            $this->mustOwn($b, $actor, $isAdmin, 'cancel');
+            if ($b->getStartsAt() > $now) {
+                $b->cancel($now);
+                ++$n;
+            }
+        }
+        if (0 === $n) {
+            throw new BookingException(404, 'This series has no upcoming bookings.');
+        }
+        $this->em()->flush();
+
+        return $n;
+    }
+
     public function cancel(Booking $booking, string $actor, bool $isAdmin): void
     {
-        if ($booking->getOwnerEmail() !== $actor && !$isAdmin) {
-            throw new BookingException(403, 'Only the person who booked it, or an admin, can cancel this booking.');
-        }
+        $this->mustOwn($booking, $actor, $isAdmin, 'cancel');
         if (BookingStatus::Confirmed !== $booking->getStatus()) {
             throw new BookingException(409, 'This booking is already cancelled.');
         }
@@ -115,13 +240,13 @@ final class BookingService
      *
      * @return list<Violation>
      */
-    private function taken(Space $space, \DateTimeImmutable $start, \DateTimeImmutable $end): array
+    private function taken(Space $space, \DateTimeImmutable $start, \DateTimeImmutable $end, ?int $except = null): array
     {
         $connection = $this->em()->getConnection();
         $rows = $connection->fetchAllAssociative(
             "SELECT starts_at, ends_at FROM bookings
-             WHERE space_id = ? AND status = 'confirmed' AND starts_at < ? AND ends_at > ? ORDER BY starts_at",
-            [$space->getId(), $end->format(\DATE_ATOM), $start->format(\DATE_ATOM)],
+             WHERE space_id = ? AND status = 'confirmed' AND starts_at < ? AND ends_at > ? AND id <> ? ORDER BY starts_at",
+            [$space->getId(), $end->format(\DATE_ATOM), $start->format(\DATE_ATOM), $except ?? 0],
         );
 
         return array_map(fn (array $r) => new Violation('taken', sprintf(
@@ -129,6 +254,30 @@ final class BookingService
             (new \DateTimeImmutable((string) $r['starts_at']))->setTimezone($space->zone())->format('H:i'),
             (new \DateTimeImmutable((string) $r['ends_at']))->setTimezone($space->zone())->format('H:i'),
         )), $rows);
+    }
+
+    private function mustOwn(Booking $booking, string $actor, bool $isAdmin, string $verb): void
+    {
+        if ($booking->getOwnerEmail() !== $actor && !$isAdmin) {
+            throw new BookingException(403, sprintf('Only the person who booked it, or an admin, can %s this booking.', $verb));
+        }
+    }
+
+    /**
+     * 23P01 is exclusion_violation: the constraints are the single source of truth, so two
+     * requests racing for the same slot can't both win.
+     */
+    private function explainOverlap(DriverException $e, Space $space, \DateTimeImmutable $start, \DateTimeImmutable $end, ?int $except = null): never
+    {
+        if ('23P01' !== $e->getSQLState()) {
+            throw $e;
+        }
+        $this->registry->resetManager();
+        if (str_contains($e->getMessage(), 'bookings_owner_no_overlap')) {
+            $what = SpaceKind::Desk === $space->getKind() ? 'a desk' : 'a room';
+            throw new BookingException(409, sprintf('You already have %s at that time.', $what), [new Violation('owner_busy', 'You can hold one room and one desk at a time.')]);
+        }
+        throw new BookingException(409, sprintf('%s is already booked for part of that time.', $space->getName()), $this->taken($space, $start, $end, $except));
     }
 
     private function em(): EntityManagerInterface

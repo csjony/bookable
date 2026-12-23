@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Api;
 
+use App\Entity\Space;
+use App\Entity\SpaceKind;
 use Doctrine\DBAL\Exception\DriverException;
 
 final class BookingApiTest extends ApiTestCase
@@ -40,11 +42,18 @@ final class BookingApiTest extends ApiTestCase
         self::assertSame(201, $this->book(self::BEN, $this->room, '2027-01-05T11:00:00+01:00', '2027-01-05T12:00:00+01:00')[0]);
     }
 
-    public function testOnePersonCannotHoldTwoSpacesAtOnce(): void
+    public function testOnePersonHoldsOneRoomAndOneDeskAtATime(): void
     {
-        $this->book(self::ANA, $this->room, '2027-01-05T10:00:00+01:00', '2027-01-05T11:00:00+01:00');
-        [$status, $body] = $this->book(self::ANA, $this->desk, '2027-01-05T10:45:00+01:00', '2027-01-05T12:00:00+01:00', attendees: 1);
+        $other = new Space('Atlas', SpaceKind::Room, 12, 'Floor 3', 'Europe/Berlin', new \DateTimeImmutable('08:00'), new \DateTimeImmutable('18:00'));
+        $this->em->persist($other);
+        $this->em->flush();
+        self::assertSame(201, $this->book(self::ANA, $this->room, '2027-01-05T10:00:00+01:00', '2027-01-05T11:00:00+01:00')[0]);
+        // A desk for the day and a meeting room at the same time is normal.
+        self::assertSame(201, $this->book(self::ANA, $this->desk, '2027-01-05T09:00:00+01:00', '2027-01-05T17:00:00+01:00', attendees: 1)[0]);
+        // Two rooms at once is not.
+        [$status, $body] = $this->book(self::ANA, $other, '2027-01-05T10:45:00+01:00', '2027-01-05T12:00:00+01:00');
         self::assertSame(409, $status);
+        self::assertSame('You already have a room at that time.', $body['title']);
         self::assertSame('owner_busy', $body['violations'][0]['code']);
     }
 
@@ -54,8 +63,8 @@ final class BookingApiTest extends ApiTestCase
         $this->expectException(DriverException::class);
         $this->expectExceptionMessage('bookings_no_overlap');
         $this->em->getConnection()->executeStatement(<<<'SQL'
-            INSERT INTO bookings (space_id, owner_email, starts_at, ends_at, title, attendees, status, created_at)
-            VALUES (?, 'sneaky@example.com', '2027-01-05 09:30:00+00', '2027-01-05 10:30:00+00', 'x', 1, 'confirmed', now())
+            INSERT INTO bookings (space_id, kind, owner_email, starts_at, ends_at, title, attendees, status, created_at)
+            VALUES (?, 'room', 'sneaky@example.com', '2027-01-05 09:30:00+00', '2027-01-05 10:30:00+00', 'x', 1, 'confirmed', now())
             SQL, [$this->room->getId()]);
     }
 

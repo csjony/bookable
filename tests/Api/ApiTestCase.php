@@ -28,7 +28,7 @@ abstract class ApiTestCase extends WebTestCase
         $this->client = static::createClient();
         $em = static::getContainer()->get(EntityManagerInterface::class);
         $this->em = $em;
-        $this->em->getConnection()->executeStatement('TRUNCATE bookings, spaces, api_tokens RESTART IDENTITY CASCADE');
+        $this->em->getConnection()->executeStatement('TRUNCATE bookings, spaces, api_tokens, people RESTART IDENTITY CASCADE');
 
         $this->room = new Space('Fjord', SpaceKind::Room, 6, 'Floor 2', 'Europe/Berlin',
             new \DateTimeImmutable('08:00'), new \DateTimeImmutable('18:00'));
