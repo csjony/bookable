@@ -19,7 +19,7 @@
 
 </div>
 
-> Portfolio project, built with AI-assisted engineering..
+> Portfolio project, built with AI-assisted engineering.
 
 ![Bookable walkthrough: today's timeline, rooms, desks on the floor plan, find a room, my bookings and insights](docs/walkthrough.gif)
 
