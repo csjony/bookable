@@ -53,8 +53,9 @@ await shot('my-bookings');
 await page.getByTitle('Sign out').click();
 await page.getByRole('button', { name: /Sam Okoye/ }).click();
 // Everyone lands on Today; the office manager's Insights are one click away.
-await page.getByRole('heading', { level: 1 }).first().waitFor();
-await page.goto(new URL('#/insights', page.url()).href);
+// Wait for the signed-in menu (not just any heading: the sign-in page has one too), then open Insights.
+await page.locator('#nav-insights').waitFor();
+await page.locator('#nav-insights').click();
 await page.getByRole('heading', { name: 'How the office is used' }).waitFor();
 await page.waitForTimeout(300);
 await shot('insights');
