@@ -114,6 +114,7 @@ async function loadConfig() {
 }
 
 function showSignIn() {
+  $('#boot')?.remove();
   $('#app').hidden = true;
   $('#signin').hidden = false;
   const demo = state.config.demo || [];
@@ -152,6 +153,7 @@ $('#signin-form').addEventListener('submit', (e) => {
 $('#signout').addEventListener('click', signOut);
 
 function startApp() {
+  $('#boot')?.remove();
   $('#signin').hidden = true;
   $('#app').hidden = false;
   $('#demo-banner').hidden = !(state.config.demo || []).length;
