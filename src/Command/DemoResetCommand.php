@@ -142,7 +142,8 @@ final class DemoResetCommand
         $today = $now->setTime(0, 0);
         $days = [];
         for ($d = $today->modify('-28 days'); $d <= $today->modify('+13 days'); $d = $d->modify('+1 day')) {
-            if ((int) $d->format('N') <= 5) {
+            // Weekdays only, and not Berlin's fixed public holidays, when the office is closed.
+            if ((int) $d->format('N') <= 5 && !\in_array($d->format('m-d'), ['01-01', '05-01', '10-03', '12-25', '12-26'], true)) {
                 $days[] = $d;
             }
         }
