@@ -52,6 +52,9 @@ await shot('my-bookings');
 
 await page.getByTitle('Sign out').click();
 await page.getByRole('button', { name: /Sam Okoye/ }).click();
+// Everyone lands on Today; the office manager's Insights are one click away.
+await page.getByRole('heading', { level: 1 }).first().waitFor();
+await page.goto(new URL('#/insights', page.url()).href);
 await page.getByRole('heading', { name: 'How the office is used' }).waitFor();
 await page.waitForTimeout(300);
 await shot('insights');
