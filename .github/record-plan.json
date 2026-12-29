@@ -1,0 +1,87 @@
+{
+ "sessions": [
+  {
+   "start": [
+    {
+     "click": "#demo-buttons .person[data-i=\"0\"]"
+    }
+   ],
+   "pages": [
+    {
+     "url": "#/today"
+    },
+    {
+     "url": "#/rooms"
+    },
+    {
+     "url": "#/rooms",
+     "click": "[data-d=\"1\"]",
+     "max": 5,
+     "repeat": true,
+     "after": "[data-d=\"0\"]"
+    },
+    {
+     "url": "#/desks",
+     "click": ".seg [data-floor]",
+     "max": 2
+    },
+    {
+     "url": "#/desks",
+     "click": "[data-d=\"1\"]",
+     "max": 5,
+     "repeat": true,
+     "after": "[data-d=\"0\"]"
+    },
+    {
+     "url": "#/find"
+    },
+    {
+     "url": "#/mine"
+    }
+   ]
+  },
+  {
+   "start": [
+    {
+     "click": "#demo-buttons .person[data-i=\"1\"]"
+    }
+   ],
+   "pages": [
+    {
+     "url": "#/today"
+    },
+    {
+     "url": "#/rooms"
+    },
+    {
+     "url": "#/rooms",
+     "click": "[data-d=\"1\"]",
+     "max": 5,
+     "repeat": true,
+     "after": "[data-d=\"0\"]"
+    },
+    {
+     "url": "#/desks",
+     "click": ".seg [data-floor]",
+     "max": 2
+    },
+    {
+     "url": "#/desks",
+     "click": "[data-d=\"1\"]",
+     "max": 5,
+     "repeat": true,
+     "after": "[data-d=\"0\"]"
+    },
+    {
+     "url": "#/find"
+    },
+    {
+     "url": "#/mine"
+    },
+    {
+     "url": "#/insights"
+    }
+   ]
+  }
+ ]
+}

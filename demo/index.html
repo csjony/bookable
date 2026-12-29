@@ -29,8 +29,8 @@
   <section class="hero">
     <h1>Rooms and desks for a whole office. Never double-booked.</h1>
     <p>Bookable runs room and desk booking for an office, shown here as a 22-person company on two floors. People see every room's day on one timeline and drag to book, pick a desk on the floor plan next to their team, let it find the smallest free room with the right kit, and repeat a meeting weekly. Rooms nobody checks into are released after 15 minutes, and the office manager sees how the space is really used. PostgreSQL exclusion constraints make a double booking impossible even under load.</p>
-    <p id="live" style="margin-top:18px" hidden><a id="live-link" href="#"><button class="primary" type="button">Open the live app</button></a>
-      <span class="muted" style="font-size:13px;margin-left:8px">It runs on a free server that sleeps when idle, so the first visit can take about a minute. One click signs you in as a demo user.</span></p>
+    <p class="open-app"><a class="app-btn" href="app/">Open the app</a> <a class="live-btn" id="live-link" href="#" hidden>Live server</a>
+      <span class="muted">The app opens at once as Maya or Sam at made-up Northwind, recorded from the real server. Browse rooms, desks and insights; to book, use the live server, which can take about a minute to wake.</span></p>
     <div class="chips"><span class="chip">PHP 8.4</span><span class="chip">Symfony 7.4</span><span class="chip">Doctrine ORM 3</span><span class="chip">PostgreSQL exclusion constraints</span><span class="chip">FrankenPHP</span><span class="chip">PHPStan level 8</span></div>
   </section>
   <section>
@@ -51,7 +51,7 @@
 <script>
   // Set by the Demo site workflow once the app is hosted.
   fetch('live.json').then((r) => r.ok ? r.json() : null).then((c) => {
-    if (c && c.url) { document.getElementById('live-link').href = c.url; document.getElementById('live').hidden = false; }
+    if (c && c.url) { const a = document.getElementById('live-link'); a.href = c.url; a.hidden = false; }
   }).catch(() => {});
 </script>
 </body>
