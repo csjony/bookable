@@ -163,7 +163,7 @@ function startApp() {
   $('#me-avatar').className = `avatar ${teamClass(state.me.team)}`;
   $('#nav-insights').hidden = !state.me.admin;
   state.date = workday(todayStr());
-  if (!location.hash || location.hash === '#/') location.hash = state.me.admin ? '#/insights' : '#/today';
+  if (!location.hash || location.hash === '#/') location.hash = '#/today';
   else route();
   refreshCount();
 }
