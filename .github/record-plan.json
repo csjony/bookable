@@ -33,7 +33,10 @@
      "after": "[data-d=\"0\"]"
     },
     {
-     "url": "#/find"
+     "url": "#/find",
+     "click": "[data-amenity]",
+     "max": 4,
+     "then": "[data-amenity].on"
     },
     {
      "url": "#/mine"
@@ -73,7 +76,10 @@
      "after": "[data-d=\"0\"]"
     },
     {
-     "url": "#/find"
+     "url": "#/find",
+     "click": "[data-amenity]",
+     "max": 4,
+     "then": "[data-amenity].on"
     },
     {
      "url": "#/mine"
@@ -100,7 +106,10 @@
      "url": "#/desks"
     },
     {
-     "url": "#/find"
+     "url": "#/find",
+     "click": "[data-amenity]",
+     "max": 4,
+     "then": "[data-amenity].on"
     },
     {
      "url": "#/mine"
@@ -124,7 +133,10 @@
      "url": "#/desks"
     },
     {
-     "url": "#/find"
+     "url": "#/find",
+     "click": "[data-amenity]",
+     "max": 4,
+     "then": "[data-amenity].on"
     },
     {
      "url": "#/mine"
