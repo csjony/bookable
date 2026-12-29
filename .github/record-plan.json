@@ -82,6 +82,54 @@
      "url": "#/insights"
     }
    ]
+  },
+  {
+   "start": [
+    {
+     "click": "#demo-buttons .person[data-i=\"2\"]"
+    }
+   ],
+   "pages": [
+    {
+     "url": "#/today"
+    },
+    {
+     "url": "#/rooms"
+    },
+    {
+     "url": "#/desks"
+    },
+    {
+     "url": "#/find"
+    },
+    {
+     "url": "#/mine"
+    }
+   ]
+  },
+  {
+   "start": [
+    {
+     "click": "#demo-buttons .person[data-i=\"3\"]"
+    }
+   ],
+   "pages": [
+    {
+     "url": "#/today"
+    },
+    {
+     "url": "#/rooms"
+    },
+    {
+     "url": "#/desks"
+    },
+    {
+     "url": "#/find"
+    },
+    {
+     "url": "#/mine"
+    }
+   ]
   }
  ]
 }

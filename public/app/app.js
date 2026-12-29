@@ -213,6 +213,8 @@ function dayNav(onChange) {
   };
 }
 
+const seats = (n) => `${n} ${n === 1 ? 'seat' : 'seats'}`;
+
 // ---- Today ----
 async function viewToday(v) {
   const today = todayStr();
@@ -308,7 +310,7 @@ async function quickFind(people, length) {
     return;
   }
   const best = r.rooms[0];
-  out.innerHTML = `<div class="note"><b>${esc(best.name)}</b> (Floor ${best.floor}, ${best.capacity} seats) is free from ${from} to ${to}. <button type="button" class="primary sm" id="quick-book">Book it</button></div>`;
+  out.innerHTML = `<div class="note"><b>${esc(best.name)}</b> (Floor ${best.floor}, ${seats(best.capacity)}) is free from ${from} to ${to}. <button type="button" class="primary sm" id="quick-book">Book it</button></div>`;
   $('#quick-book').addEventListener('click', () => bookDialog({ space: best, date: day, start: from, end: to, people }));
 }
 
@@ -371,7 +373,7 @@ async function viewRooms(v) {
       ${shown
         .map((r) => {
           const st = roomStatus(r, isToday, now);
-          return `<div class="tl-row"><div class="tl-room"><b>${esc(r.name)}</b><small>Floor ${r.floor} · ${r.capacity} ${r.capacity === 1 ? 'seat' : 'seats'}</small>${amenities(r.amenities)}
+          return `<div class="tl-row"><div class="tl-room"><b>${esc(r.name)}</b><small>Floor ${r.floor} · ${seats(r.capacity)}</small>${amenities(r.amenities)}
           <span class="rstat ${st.free ? 'free' : ''}">${esc(st.text)}</span>${closed ? '' : `<button type="button" class="sm book-room" data-book="${r.id}">Book</button>`}</div>
         <div class="tl-track" data-room="${r.id}" style="--hours:${hours}">
           ${r.bookings
@@ -481,7 +483,7 @@ async function viewDesks(v) {
         ${Object.entries(areas).map(([name, a]) => `<rect class="zone" x="${a.x1 - 20}" y="${a.y1 - 44}" width="${a.x2 - a.x1 + 40}" height="${a.y2 - a.y1 + 64}" rx="12"/><text class="zone-label" x="${a.x1 - 6}" y="${a.y1 - 18}">${esc(name)}</text>`).join('')}
         ${rooms
           .filter((r) => r.floor === state.floor)
-          .map((r) => `<g class="room"><rect x="${r.map.x}" y="${r.map.y}" width="${roomW(r)}" height="140" rx="10"/><text x="${r.map.x + 14}" y="${r.map.y + 30}">${esc(r.name)}</text><text x="${r.map.x + 14}" y="${r.map.y + 52}" style="font-size:12.5px;font-weight:500">${r.capacity} seats</text></g>`)
+          .map((r) => `<g class="room"><rect x="${r.map.x}" y="${r.map.y}" width="${roomW(r)}" height="140" rx="10"/><text x="${r.map.x + 14}" y="${r.map.y + 30}">${esc(r.name)}</text><text x="${r.map.x + 14}" y="${r.map.y + 52}" style="font-size:12.5px;font-weight:500">${seats(r.capacity)}</text></g>`)
           .join('')}
         ${state.floor === 2 ? '<rect class="kitchen" x="800" y="30" width="170" height="140" rx="10"/><text class="label" x="818" y="62">Kitchen</text>' : '<rect class="kitchen" x="800" y="30" width="170" height="140" rx="10"/><text class="label" x="818" y="62">Lounge</text>'}
         ${desks
@@ -569,7 +571,7 @@ async function viewFind(v) {
     if (!r.rooms.length) {
       out.innerHTML = `<div class="panel"><h2>Nothing is free from ${f.from} to ${f.to} for ${f.people}${need}</h2>${
         r.later.length
-          ? `<p class="muted">The nearest times that day:</p><div class="results">${r.later.map((l) => `<div class="card result"><div class="top"><h3>${esc(l.space.name)}</h3><span class="badge brand">${hm(l.starts_at)}–${hm(l.ends_at)}</span></div><div class="muted small">Floor ${l.space.floor} · ${l.space.capacity} seats</div>${amenities(l.space.amenities)}<button type="button" class="primary" data-later="${l.space.id}" data-s="${hm(l.starts_at)}" data-e="${hm(l.ends_at)}">Book ${hm(l.starts_at)}</button></div>`).join('')}</div>`
+          ? `<p class="muted">The nearest times that day:</p><div class="results">${r.later.map((l) => `<div class="card result"><div class="top"><h3>${esc(l.space.name)}</h3><span class="badge brand">${hm(l.starts_at)}–${hm(l.ends_at)}</span></div><div class="muted small">Floor ${l.space.floor} · ${seats(l.space.capacity)}</div>${amenities(l.space.amenities)}<button type="button" class="primary" data-later="${l.space.id}" data-s="${hm(l.starts_at)}" data-e="${hm(l.ends_at)}">Book ${hm(l.starts_at)}</button></div>`).join('')}</div>`
           : '<p class="muted">No room fits for that long later in the day either. Try fewer people or another day.</p>'
       }</div>`;
       $$('[data-later]', out).forEach((b) => b.addEventListener('click', () => bookDialog({ space: r.later.find((l) => l.space.id === Number(b.dataset.later)).space, date: f.date, start: b.dataset.s, end: b.dataset.e, people: f.people })));
@@ -579,7 +581,7 @@ async function viewFind(v) {
       <div class="results">${r.rooms
         .map(
           (room, i) => `<div class="card result ${i === 0 ? 'best' : ''}"><div class="top"><h3>${esc(room.name)}</h3>${i === 0 ? '<span class="badge ok">Best fit</span>' : ''}</div>
-        <div class="muted small">Floor ${room.floor} · ${room.capacity} seats · ${room.spare_seats ? `${room.spare_seats} spare` : 'exactly right'}</div>${amenities(room.amenities)}
+        <div class="muted small">Floor ${room.floor} · ${seats(room.capacity)} · ${room.spare_seats ? `${room.spare_seats} spare` : 'exactly right'}</div>${amenities(room.amenities)}
         <button type="button" class="${i === 0 ? 'primary' : ''}" data-book="${room.id}">Book ${f.from}–${f.to}</button></div>`,
         )
         .join('')}</div>`;
@@ -630,7 +632,7 @@ async function viewInsights(v) {
         <p class="muted small" style="margin-top:12px">${r.desks.reduce((a, b) => (b.occupancy > a.occupancy ? b : a)).occupancy > 0.8 ? `${DAYS[r.desks.reduce((a, b) => (b.occupancy > a.occupancy ? b : a)).weekday]} is nearly full; ` : ''}${DAYS[r.desks.reduce((a, b) => (b.occupancy < a.occupancy ? b : a)).weekday]} is the quietest day.</p></div>
     </div>
     <div class="panel"><h2>Rooms</h2><table><thead><tr><th>Room</th><th>In use</th><th>Meetings</th><th>Average size</th><th>No-shows</th></tr></thead><tbody>
-      ${r.rooms.map((x) => `<tr><td><b>${esc(x.space.name)}</b><div class="muted small">Floor ${x.space.floor} · ${x.space.capacity} seats</div></td><td style="width:30%"><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><span style="width:${pct(Math.min(1, x.utilisation))}"></span></div><b>${pct(x.utilisation)}</b></div></td><td>${x.meetings} · ${x.booked_hours}h</td><td>${x.average_people ?? '–'} of ${x.space.capacity} ${x.oversized ? '<span class="badge warn">Too big for its meetings</span>' : ''}</td><td>${x.no_shows ? `<span class="badge ${x.no_shows > 5 ? 'bad' : ''}">${x.no_shows}</span>` : '0'}</td></tr>`).join('')}
+      ${r.rooms.map((x) => `<tr><td><b>${esc(x.space.name)}</b><div class="muted small">Floor ${x.space.floor} · ${seats(x.space.capacity)}</div></td><td style="width:30%"><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><span style="width:${pct(Math.min(1, x.utilisation))}"></span></div><b>${pct(x.utilisation)}</b></div></td><td>${x.meetings} · ${x.booked_hours}h</td><td>${x.average_people ?? '–'} of ${x.space.capacity} ${x.oversized ? '<span class="badge warn">Too big for its meetings</span>' : ''}</td><td>${x.no_shows ? `<span class="badge ${x.no_shows > 5 ? 'bad' : ''}">${x.no_shows}</span>` : '0'}</td></tr>`).join('')}
     </tbody></table></div>`;
 }
 
@@ -645,7 +647,7 @@ function bookDialog({ space, date, start, end, people }) {
   const room = space.kind === 'room';
   openModal(
     `<h2 id="modal-title">Book ${room ? esc(space.name) : `desk ${esc(space.name)}`}</h2>
-    <div class="muted small">${esc(space.location)} · ${room ? `${space.capacity} seats · ` : ''}${esc(prettyDay(date))}</div>
+    <div class="muted small">${esc(space.location)} · ${room ? `${seats(space.capacity)} · ` : ''}${esc(prettyDay(date))}</div>
     <form class="stack" id="book-form">
       ${room ? `<label>What for <input name="title" maxlength="120" required placeholder="Team stand-up" autofocus></label>` : ''}
       <div class="fields">
