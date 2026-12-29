@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bookable: rooms and desks</title>
 <meta name="description" content="Book meeting rooms and desks without double bookings: floor plans, finding a room, weekly repeats, check-in and usage insights. Symfony, Doctrine and PostgreSQL.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23127a5a'/%3E%3Cpath d='M9 11h14v12H9z M9 15h14 M13 9v4 M19 9v4' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232557d6'/%3E%3Cpath d='M9 11h14v12H9z M9 15h14 M13 9v4 M19 9v4' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/app/app.css">
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-calendar-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /> <path d="m9 15 2 2 4-4" /></symbol><symbol id="i-door-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 21H2" /> <path d="M10 3H7a2 2 0 0 0-2 2v16" /> <path d="M14 12h.01" /> <path d="M19 21V5a2 2 0 0 0-1.675-1.974l-6.163-1.013A1 1 0 0 0 10 3v18a1 1 0 0 0 1.124.992z" /> <path d="M22 21h-3" /></symbol><symbol id="i-armchair" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3" /> <path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z" /> <path d="M5 18v2" /> <path d="M19 18v2" /></symbol><symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol><symbol id="i-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h8" /> <path d="M13 12h8" /> <path d="M13 19h8" /> <path d="m3 17 2 2 4-4" /> <path d="m3 7 2 2 4-4" /></symbol><symbol id="i-chart-no-axes-column" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21v-6" /> <path d="M12 21V3" /> <path d="M19 21V9" /></symbol><symbol id="i-log-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 17 5-5-5-5" /> <path d="M21 12H9" /> <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></symbol></svg>
 <div id="demo-banner" class="demo-banner" hidden>Public demo: Northwind and its people are made up. Sign in as anyone; the data resets each time the server wakes up. <a href="https://github.com/csjony/bookable">Source on GitHub</a></div>
 
 <div class="boot" id="boot" role="status"><style>.boot{display:grid;justify-items:center;gap:6px;padding:80px 16px;text-align:center;font:15px/1.5 system-ui,sans-serif;color:inherit}.boot p{margin:0;opacity:.75}.boot .boot-slow{opacity:0;max-width:34em;font-size:13.5px;animation:boot-in .3s 3s forwards}.boot-dots{display:flex;gap:6px;margin-bottom:6px}.boot-dots i{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.3;animation:boot-dot 1s infinite}.boot-dots i:nth-child(2){animation-delay:.15s}.boot-dots i:nth-child(3){animation-delay:.3s}@keyframes boot-dot{50%{opacity:.8}}@keyframes boot-in{to{opacity:.75}}@media (prefers-reduced-motion:reduce){.boot-dots i{animation:none}.boot .boot-slow{animation-duration:0s}}</style><span class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></span><p>Loading the demo</p><p class="boot-slow">The free server sleeps when nobody visits, so the first load can take up to a minute.</p></div>
@@ -33,17 +34,17 @@
   <aside class="side">
     <div class="brand"><span class="mark">B</span><div><b>Bookable</b><small>Northwind · Berlin</small></div></div>
     <nav id="nav">
-      <a href="#/today" data-view="today"><i>◉</i>Today</a>
-      <a href="#/rooms" data-view="rooms"><i>▤</i>Rooms</a>
-      <a href="#/desks" data-view="desks"><i>▦</i>Desks</a>
-      <a href="#/find" data-view="find"><i>⌕</i>Find a room</a>
-      <a href="#/mine" data-view="mine"><i>☰</i>My bookings <span id="mine-count" class="pill" hidden></span></a>
-      <a href="#/insights" data-view="insights" id="nav-insights" hidden><i>◔</i>Insights</a>
+      <a href="#/today" data-view="today"><svg class="ni" aria-hidden="true"><use href="#i-calendar-check"/></svg>Today</a>
+      <a href="#/rooms" data-view="rooms"><svg class="ni" aria-hidden="true"><use href="#i-door-open"/></svg>Rooms</a>
+      <a href="#/desks" data-view="desks"><svg class="ni" aria-hidden="true"><use href="#i-armchair"/></svg>Desks</a>
+      <a href="#/find" data-view="find"><svg class="ni" aria-hidden="true"><use href="#i-search"/></svg>Find a room</a>
+      <a href="#/mine" data-view="mine"><svg class="ni" aria-hidden="true"><use href="#i-list-checks"/></svg>My bookings <span id="mine-count" class="pill" hidden></span></a>
+      <a href="#/insights" data-view="insights" id="nav-insights" hidden><svg class="ni" aria-hidden="true"><use href="#i-chart-no-axes-column"/></svg>Insights</a>
     </nav>
     <div class="me">
       <span id="me-avatar" class="avatar"></span>
       <div><b id="me-name"></b><small id="me-team"></small></div>
-      <button id="signout" type="button" class="icon" title="Sign out" aria-label="Sign out">⏻</button>
+      <button id="signout" type="button" class="icon" title="Sign out" aria-label="Sign out"><svg class="ni" aria-hidden="true"><use href="#i-log-out"/></svg></button>
     </div>
   </aside>
   <main id="view" class="view" aria-live="polite"></main>

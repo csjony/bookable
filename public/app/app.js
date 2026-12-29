@@ -4,7 +4,7 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const TOKEN = 'bookable.token';
 const ZONE = 'Europe/Berlin';
-const state = { me: null, config: null, date: null, floor: 2, find: { people: 4, amenities: [] } };
+const state = { me: null, config: null, date: null, floor: 2, find: { people: 4, amenities: [] }, rooms: { size: 0, need: [] } };
 
 class ApiError extends Error {
   constructor(status, body) {
@@ -315,8 +315,42 @@ async function quickFind(people, length) {
 // ---- Rooms: the whole day across every room ----
 const DAY_START = 7 * 60;
 const DAY_END = 20 * 60;
+// One line per room on the grid: is it free right now, and until when (today), or how much of the day is free.
+function roomStatus(r, isToday, now) {
+  const spans = r.bookings.map((b) => [mins(hm(b.starts_at)), mins(hm(b.ends_at))]).sort((a, b) => a[0] - b[0]);
+  if (!isToday) {
+    const busy = spans.reduce((a, [x, y]) => a + (y - x), 0);
+    const free = Math.max(0, DAY_END - DAY_START - busy) / 60;
+    return { free: free > 0, text: `${free % 1 ? free.toFixed(1) : free} h free` };
+  }
+  const t = mins(now);
+  if (t < DAY_START || t >= DAY_END) return { free: false, text: 'Outside office hours' };
+  const cur = spans.find(([x, y]) => x <= t && t < y);
+  if (cur) {
+    let end = cur[1];
+    for (const [x, y] of spans) if (x <= end && y > end) end = y;
+    return { free: false, text: end >= DAY_END ? 'Busy for the rest of the day' : `Busy, free from ${toHM(end)}` };
+  }
+  const next = spans.find(([x]) => x > t);
+  return { free: true, text: next ? `Free until ${toHM(next[0])}` : 'Free for the rest of the day' };
+}
+
+// The first free hour from now (or from the start of the day) in a room, for the keyboard-friendly Book button.
+function firstFree(r, isToday, now) {
+  const spans = r.bookings.map((b) => [mins(hm(b.starts_at)), mins(hm(b.ends_at))]).sort((a, b) => a[0] - b[0]);
+  let t = isToday ? Math.max(DAY_START, Math.ceil(mins(now) / 15) * 15) : 9 * 60;
+  for (let guard = 0; guard < 60 && t + 30 <= DAY_END; guard++) {
+    const clash = spans.find(([x, y]) => x < t + 60 && y > t);
+    if (!clash) return [t, Math.min(DAY_END, t + 60)];
+    t = clash[1];
+  }
+  return null;
+}
+
 async function viewRooms(v) {
   const data = await api(`/api/rooms/day?date=${state.date}`);
+  const f = state.rooms;
+  const shown = data.rooms.filter((r) => r.capacity >= f.size && f.need.every((a) => r.amenities.includes(a)));
   const hours = (DAY_END - DAY_START) / 60;
   const at = (t) => ((mins(t) - DAY_START) / (DAY_END - DAY_START)) * 100;
   const isToday = state.date === todayStr();
@@ -325,29 +359,52 @@ async function viewRooms(v) {
   const closed = weekday(state.date) === 0 || weekday(state.date) === 6;
   v.innerHTML = `
     <div class="head"><div><h1>Rooms</h1><p>${esc(prettyDay(state.date))} · drag across a free stretch to book it · times in Berlin</p></div><span class="spacer"></span>${nav.html}</div>
+    <div class="room-filters" role="group" aria-label="Filter rooms">
+      <span class="seg" role="group" aria-label="Seats">${[[0, 'Any size'], [4, '4+ seats'], [8, '8+ seats']].map(([n, l]) => `<button type="button" data-size="${n}" class="${f.size === n ? 'on' : ''}" aria-pressed="${f.size === n}">${l}</button>`).join('')}</span>
+      ${Object.entries(AMENITY).filter(([k]) => k !== 'phone').map(([k, l]) => `<button type="button" class="chip-t ${f.need.includes(k) ? 'on' : ''}" data-need="${k}" aria-pressed="${f.need.includes(k)}">${l}</button>`).join('')}
+      <span class="muted small">${shown.length} of ${data.rooms.length} rooms</span>
+    </div>
     <div class="legend"><span><i class="mine"></i>Yours</span><span><i class="pending"></i>Yours, waiting for check-in</span><span><i></i>Booked by someone else</span><span><i style="background:#e11d48;border-color:#e11d48;width:3px"></i>Now</span></div>
     <div class="card tl"><div class="tl-inner">
       <div class="tl-row head-row"><div class="tl-room"></div><div class="tl-hours">${Array.from({ length: hours + 1 }, (_, i) => `<span style="left:${(i / hours) * 100}%">${String(7 + i).padStart(2, '0')}:00</span>`).join('')}</div></div>
-      ${data.rooms
-        .map(
-          (r) => `<div class="tl-row"><div class="tl-room"><b>${esc(r.name)}</b><small>Floor ${r.floor} · ${r.capacity} ${r.capacity === 1 ? 'seat' : 'seats'}</small>${amenities(r.amenities)}</div>
+      ${shown.length ? '' : '<div class="tl-row"><div class="tl-room"></div><div class="empty">No room has all of that. Try fewer filters.</div></div>'}
+      ${shown
+        .map((r) => {
+          const st = roomStatus(r, isToday, now);
+          return `<div class="tl-row"><div class="tl-room"><b>${esc(r.name)}</b><small>Floor ${r.floor} · ${r.capacity} ${r.capacity === 1 ? 'seat' : 'seats'}</small>${amenities(r.amenities)}
+          <span class="rstat ${st.free ? 'free' : ''}">${esc(st.text)}</span>${closed ? '' : `<button type="button" class="sm book-room" data-book="${r.id}">Book</button>`}</div>
         <div class="tl-track" data-room="${r.id}" style="--hours:${hours}">
           ${r.bookings
             .map((b) => {
               const past = isToday && hm(b.ends_at) <= now;
               const cls = b.mine ? `mine${!b.checked_in && b.mine ? ' pending' : ''}` : '';
               const label = b.mine || b.title ? `<b>${esc(b.title)}</b><small>${hm(b.starts_at)}–${hm(b.ends_at)}${b.owner && !b.mine ? ` · ${esc(b.owner)}` : ''}</small>` : `<b>Busy</b><small>${hm(b.starts_at)}–${hm(b.ends_at)}</small>`;
-              return `<div class="blk ${cls}${past ? ' past' : ''}" ${b.mine ? `data-open="${b.id}"` : ''} style="left:${at(hm(b.starts_at))}%;width:${at(hm(b.ends_at)) - at(hm(b.starts_at))}%" title="${hm(b.starts_at)}–${hm(b.ends_at)}">${label}</div>`;
+              const short = mins(hm(b.ends_at)) - mins(hm(b.starts_at)) < 45;
+              return `<div class="blk ${cls}${past ? ' past' : ''}${short ? ' short' : ''}" ${b.mine ? `data-open="${b.id}" tabindex="0" role="button"` : ''} style="left:${at(hm(b.starts_at))}%;width:${at(hm(b.ends_at)) - at(hm(b.starts_at))}%" title="${b.mine || b.title ? esc(b.title) + ' · ' : 'Busy · '}${hm(b.starts_at)}–${hm(b.ends_at)}">${label}</div>`;
             })
             .join('')}
           ${isToday && mins(now) > DAY_START && mins(now) < DAY_END ? `<div class="nowline" style="left:${at(now)}%"></div>` : ''}
-        </div></div>`,
-        )
+        </div></div>`;
+        })
         .join('')}
     </div></div>
     ${closed ? '<div class="note">The office is closed at weekends.</div>' : ''}`;
   nav.bind(v);
-  $$('[data-open]', v).forEach((b) => b.addEventListener('click', (e) => (e.stopPropagation(), manageBooking(Number(b.dataset.open)))));
+  $$('[data-open]', v).forEach((b) => {
+    b.addEventListener('click', (e) => (e.stopPropagation(), manageBooking(Number(b.dataset.open))));
+    b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); manageBooking(Number(b.dataset.open)); } });
+  });
+  // Start the grid at the current hour when it doesn't fit the screen, so "now" is in view.
+  const tl = $('.tl', v), line = $('.nowline', v);
+  if (tl && line && tl.scrollWidth > tl.clientWidth) tl.scrollLeft = Math.max(0, line.getBoundingClientRect().left - tl.getBoundingClientRect().left - 320);
+  $$('[data-size]', v).forEach((b) => b.addEventListener('click', () => { f.size = Number(b.dataset.size); viewRooms(v); }));
+  $$('[data-need]', v).forEach((b) => b.addEventListener('click', () => { const k = b.dataset.need; f.need = f.need.includes(k) ? f.need.filter((x) => x !== k) : [...f.need, k]; viewRooms(v); }));
+  $$('[data-book]', v).forEach((b) => b.addEventListener('click', () => {
+    const room = data.rooms.find((r) => r.id === Number(b.dataset.book));
+    const slot = firstFree(room, isToday, now);
+    if (!slot) return toast(`${room.name} has no free hour left that day.`);
+    bookDialog({ space: room, date: state.date, start: toHM(slot[0]), end: toHM(slot[1]), people: Math.min(room.capacity, 2) });
+  }));
 
   // Drag (or click) on a track to choose a time; snaps to the quarter hour.
   $$('.tl-track', v).forEach((track) => {
@@ -419,7 +476,7 @@ async function viewDesks(v) {
     <div class="head"><div><h1>Desks</h1><p>${esc(prettyDay(state.date))} · ${taken.length} of ${data.desks.length} desks booked${mineDesk ? ` · you're at <b>${esc(mineDesk.name)}</b>` : ''}</p></div><span class="spacer"></span>
       <div class="seg">${data.floors.map((f) => `<button type="button" data-floor="${f}" class="${f === state.floor ? 'on' : ''}">Floor ${f}</button>`).join('')}</div>${nav.html}</div>
     <div class="map-wrap">
-      <div class="card floor"><svg viewBox="0 0 1000 560" role="img" aria-label="Floor ${state.floor} plan">
+      <div class="card floor"><svg viewBox="0 0 1000 560" role="group" aria-label="Floor ${state.floor} plan">
         <rect class="wall" x="10" y="10" width="980" height="540" rx="14"/>
         ${Object.entries(areas).map(([name, a]) => `<rect class="zone" x="${a.x1 - 20}" y="${a.y1 - 44}" width="${a.x2 - a.x1 + 40}" height="${a.y2 - a.y1 + 64}" rx="12"/><text class="zone-label" x="${a.x1 - 6}" y="${a.y1 - 18}">${esc(name)}</text>`).join('')}
         ${rooms
@@ -550,7 +607,10 @@ async function viewInsights(v) {
   const t = r.totals;
   const DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
   const maxHeat = Math.max(...r.heatmap.map((h) => h.busy), 0.01);
-  const shade = (x) => `rgb(18 122 90 / ${0.08 + (x / maxHeat) * 0.92})`;
+  // Six steps, light to dark; the text on each step is chosen to stay readable (WCAG AA).
+  const STEPS = ['#eef2fd', '#d6e0fb', '#aec2f5', '#3b62d6', '#2a4fc4', '#1b3d9e'];
+  const step = (x) => Math.min(5, Math.floor((x / maxHeat) * 6));
+  const shade = (x) => STEPS[step(x)];
   const oversized = r.rooms.filter((x) => x.oversized);
   const peak = r.heatmap.reduce((a, b) => (b.busy > a.busy ? b : a), r.heatmap[0]);
   v.innerHTML = `
@@ -565,7 +625,7 @@ async function viewInsights(v) {
     <div class="grid2">
       <div class="panel"><h2>When rooms are busy</h2><p class="muted small" style="margin:-4px 0 10px">Share of all meeting rooms in use, by weekday and hour. Busiest: ${DAYS[peak.weekday]} at ${String(peak.hour).padStart(2, '0')}:00 (${pct(peak.busy)}).</p>
         <div class="heat"><div class="h"></div>${Array.from({ length: 11 }, (_, i) => `<div class="h">${String(8 + i).padStart(2, '0')}</div>`).join('')}
-        ${[1, 2, 3, 4, 5].map((d) => `<div class="h">${DAYS[d]}</div>${r.heatmap.filter((h) => h.weekday === d).map((h) => `<div style="background:${shade(h.busy)};color:${h.busy / maxHeat > 0.45 ? '#fff' : 'var(--brand-dark)'}" title="${DAYS[d]} ${h.hour}:00 · ${pct(h.busy)}">${Math.round(h.busy * 100)}</div>`).join('')}`).join('')}</div></div>
+        ${[1, 2, 3, 4, 5].map((d) => `<div class="h">${DAYS[d]}</div>${r.heatmap.filter((h) => h.weekday === d).map((h) => `<div style="background:${shade(h.busy)};color:${step(h.busy) >= 3 ? '#fff' : '#14286b'}" title="${DAYS[d]} ${h.hour}:00 · ${pct(h.busy)}">${Math.round(h.busy * 100)}</div>`).join('')}`).join('')}</div></div>
       <div class="panel"><h2>Desks by weekday</h2><div class="bars">${r.desks.map((d) => `<div class="bar-row"><span>${DAYS[d.weekday]}</span><div class="bar ${d.occupancy > 0.8 ? 'warn' : ''}"><span style="width:${pct(d.occupancy)}"></span></div><b>${pct(d.occupancy)}</b></div>`).join('')}</div>
         <p class="muted small" style="margin-top:12px">${r.desks.reduce((a, b) => (b.occupancy > a.occupancy ? b : a)).occupancy > 0.8 ? `${DAYS[r.desks.reduce((a, b) => (b.occupancy > a.occupancy ? b : a)).weekday]} is nearly full; ` : ''}${DAYS[r.desks.reduce((a, b) => (b.occupancy < a.occupancy ? b : a)).weekday]} is the quietest day.</p></div>
     </div>
