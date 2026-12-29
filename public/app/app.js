@@ -213,6 +213,7 @@ function dayNav(onChange) {
   };
 }
 
+const people = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
 const seats = (n) => `${n} ${n === 1 ? 'seat' : 'seats'}`;
 
 // ---- Today ----
@@ -264,7 +265,7 @@ function nextCard(b) {
   return `<div class="card next"><div>
       <div class="muted small">${started ? 'Happening now' : `Next up · ${dayOf(b.starts_at) === todayStr() ? `starts in ${inWords(msUntil(b.starts_at))}` : relDay(dayOf(b.starts_at))}`}</div>
       <h2>${esc(b.title)}</h2>
-      <div class="countdown">${esc(b.space.name)} · Floor ${b.floor} · ${hm(b.starts_at)}–${hm(b.ends_at)} · ${b.attendees} people ${status}</div>
+      <div class="countdown">${esc(b.space.name)} · Floor ${b.floor} · ${hm(b.starts_at)}–${hm(b.ends_at)} · ${people(b.attendees)} ${status}</div>
     </div>
     <div class="row">${canCheckIn && !b.checked_in_at ? `<button type="button" class="primary" data-checkin="${b.id}">Check in</button>` : ''}<button type="button" data-open="${b.id}">Details</button></div></div>`;
 }
@@ -275,7 +276,7 @@ function bookingRow(b) {
   else if (b.check_in && msUntil(b.check_in.opens_at) <= 0) badge = `<span class="badge warn">Check in by ${hm(b.check_in.releases_at)}</span>`;
   if (b.series_id) badge += ' <span class="badge brand">Weekly</span>';
   return `<div class="item"><div class="when">${esc(relDay(dayOf(b.starts_at)))}<div class="meta">${hm(b.starts_at)}–${hm(b.ends_at)}</div></div>
-    <div><b>${esc(b.kind === 'desk' ? `Desk ${b.space.name}` : b.title)}</b> ${badge}<div class="meta">${esc(b.kind === 'desk' ? b.location : `${b.space.name} · Floor ${b.floor} · ${b.attendees} people`)}</div></div>
+    <div><b>${esc(b.kind === 'desk' ? `Desk ${b.space.name}` : b.title)}</b> ${badge}<div class="meta">${esc(b.kind === 'desk' ? b.location : `${b.space.name} · Floor ${b.floor} · ${people(b.attendees)}`)}</div></div>
     <div class="row">${b.check_in && !b.checked_in_at && msUntil(b.check_in.opens_at) <= 0 ? `<button type="button" class="primary sm" data-checkin="${b.id}">Check in</button>` : ''}<button type="button" class="sm" data-open="${b.id}">Manage</button></div></div>`;
 }
 
