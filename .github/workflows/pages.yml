@@ -59,6 +59,7 @@ jobs:
             --banner "#demo-banner" "Bookable books desks and meeting rooms for an office. This recorded copy uses a made-up company; bookings need the live server." \
             --strip /app/
           if [ -n "$LIVE_URL" ]; then printf '{"url":"%s"}\n' "$LIVE_URL" > site/live.json; fi
+          node .github/scripts/copy-check.mjs site bookable
           cd site
           touch .nojekyll
           git init -q -b gh-pages
