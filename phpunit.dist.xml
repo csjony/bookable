@@ -21,6 +21,9 @@
         <testsuite name="api">
             <directory>tests/Api</directory>
         </testsuite>
+        <testsuite name="race">
+            <directory>tests/Race</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>

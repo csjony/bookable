@@ -9,6 +9,7 @@ use App\Entity\BookingStatus;
 use App\Entity\Space;
 use App\Entity\SpaceKind;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\LockMode;
 use Doctrine\Persistence\ManagerRegistry;
 
 /** @extends ServiceEntityRepository<Booking> */
@@ -33,6 +34,21 @@ class BookingRepository extends ServiceEntityRepository
             ->setParameter('to', $to)
             ->orderBy('b.startsAt')
             ->getQuery()
+            ->getResult();
+    }
+
+    /** @return list<Booking> the confirmed bookings of a series, locked until the transaction ends */
+    public function lockSeries(string $seriesId): array
+    {
+        /** @var list<Booking> */
+        return $this->createQueryBuilder('b')
+            ->where('b.seriesId = :series')
+            ->andWhere('b.status = :confirmed')
+            ->setParameter('series', $seriesId)
+            ->setParameter('confirmed', BookingStatus::Confirmed)
+            ->orderBy('b.id')
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
             ->getResult();
     }
 

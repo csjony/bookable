@@ -10,3 +10,8 @@
 ###< symfony/framework-bundle ###
 /.phpunit.cache/
 /.env.local.php
+
+###> phpunit/phpunit ###
+/phpunit.xml
+/.phpunit.cache/
+###< phpunit/phpunit ###

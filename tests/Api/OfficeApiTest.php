@@ -138,6 +138,15 @@ final class OfficeApiTest extends ApiTestCase
         self::assertSame(400, $this->api('GET', '/api/find?date=2027-01-05&from=11:00&to=10:00', self::ANA)[0]);
     }
 
+    public function testFindOffersOnlyWhatCanBeBooked(): void
+    {
+        $find = fn (string $when) => $this->api('GET', "/api/find?$when&people=2", self::ANA)[1]['rooms'];
+        self::assertCount(1, $find('date=2027-01-05&from=10:00&to=11:00'));
+        self::assertSame([], $find('date=2027-01-09&from=10:00&to=11:00'), 'closed on Saturdays');
+        self::assertSame([], $find('date=2027-01-04&from=08:00&to=08:30'), 'already past');
+        self::assertSame([], $find('date=2027-01-05&from=10:00&to=16:00'), 'longer than a room can be booked');
+    }
+
     public function testInsightsAreForAdmins(): void
     {
         $db = $this->em->getConnection();

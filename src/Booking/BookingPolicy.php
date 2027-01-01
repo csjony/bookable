@@ -35,7 +35,7 @@ final class BookingPolicy
             return [new Violation('invalid_times', 'The booking must end after it starts.')];
         }
         foreach ([$localStart, $localEnd] as $t) {
-            if (0 !== ((int) $t->format('i')) % self::SLOT_MINUTES || '00' !== $t->format('s')) {
+            if (0 !== ((int) $t->format('i')) % self::SLOT_MINUTES || '00.000000' !== $t->format('s.u')) {
                 $out[] = new Violation('not_on_slot', sprintf('Times must be on the quarter hour, not %s.', $t->format('H:i:s')));
                 break;
             }

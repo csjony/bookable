@@ -32,7 +32,7 @@ The live app runs on a free server that sleeps when idle, so the first visit can
 
 **What it shows, in 30 seconds**
 
-- PostgreSQL exclusion constraints (`EXCLUDE USING gist` over time ranges) that make overlapping bookings impossible, even under concurrent requests.
+- PostgreSQL exclusion constraints (`EXCLUDE USING gist` over time ranges) that make overlapping bookings impossible, with a test where eight people book the same room at the same moment, sixty times over.
 - A booking policy that explains refusals, shared by single and weekly bookings.
 - No-show release: rooms nobody checks into within 15 minutes go back to everyone.
 - Symfony done properly: attribute routing, validated DTOs, access-token security, PHPStan level 8 and API tests against a real database.
@@ -44,6 +44,7 @@ The live app runs on a free server that sleeps when idle, so the first visit can
 | [`migrations/Version20261221000000.php`](migrations/Version20261221000000.php#L55) | The exclusion constraints that rule out double bookings |
 | [`src/Booking/BookingService.php`](src/Booking/BookingService.php) | Booking, weekly series, moves, check-in and no-show release |
 | [`src/Booking/BookingPolicy.php`](src/Booking/BookingPolicy.php) | Booking rules that return reasons, not just a no |
+| [`tests/Race/SameMomentTest.php`](tests/Race/SameMomentTest.php) | Eight processes racing for the same slots |
 | [`src/Insights/Insights.php`](src/Insights/Insights.php) | Usage insights in SQL |
 | [`tests/Api/BookingApiTest.php`](tests/Api/BookingApiTest.php) | API tests against PostgreSQL |
 
@@ -85,7 +86,9 @@ ALTER TABLE bookings ADD CONSTRAINT bookings_owner_no_overlap
 
 The second constraint lets a person hold a desk for the day and a meeting room at the same time, but never two rooms or two desks. Each booking carries a copy of its space's kind for exactly this.
 
-Checking "is it free?" and then inserting leaves a gap where two requests both see a free slot. With the constraints, PostgreSQL rejects the second insert atomically (SQLSTATE `23P01`); the API turns that into `409 Conflict` and lists what holds the space, as times only, so nobody learns who booked it. Bookings are half-open `[start, end)`, so 10:00 to 11:00 and 11:00 to 12:00 sit back to back. Cancelling a booking, or a room being released as a no-show, frees the slot at once, because the constraints only cover confirmed bookings. Moving a booking to new times goes through the same rules and the same constraints. A test inserts an overlapping row with plain SQL to show the database refuses it even without the application.
+Checking "is it free?" and then inserting leaves a gap where two requests both see a free slot. With the constraints, PostgreSQL rejects the second insert atomically (SQLSTATE `23P01`); the API turns that into `409 Conflict` and lists what holds the space, as times only, so nobody learns who booked it. Bookings are half-open `[start, end)`, so 10:00 to 11:00 and 11:00 to 12:00 sit back to back. Cancelling a booking, or a room being released as a no-show, frees the slot at once, because the constraints only cover confirmed bookings. Moving a booking to new times goes through the same rules and the same constraints. PostgreSQL checks an exclusion constraint after the row is in, so two overlapping inserts at the same moment can end up waiting for each other until one dies with a deadlock error, a second later. The data stays right, but that person would see a server error. So bookings for one space, and by one person, take turns with advisory locks: every loser gets the 409 at once. Check-in, moving and cancelling lock the booking's row first, so a room can't be released and checked into at the same moment.
+
+A test inserts an overlapping row with plain SQL to show the database refuses it even without the application.
 
 Doctrine can't describe exclusion constraints, so a small schema listener tells its tools they belong there; `doctrine:schema:validate` stays clean and no future migration diff drops them.
 
@@ -96,7 +99,7 @@ Checked before anything reaches the database, each with a code and a sentence:
 | Code | Rule |
 |---|---|
 | `outside_hours`, `closed_day` | Within the space's opening hours and days, in the space's own time zone |
-| `not_on_slot` | Starts and ends on the quarter hour |
+| `not_on_slot` | Starts and ends on the quarter hour; times carry their offset, as in `2027-01-05T10:00:00+01:00` |
 | `too_long` | Rooms up to 4 hours, desks up to 10 |
 | `spans_days` | Starts and ends on the same day |
 | `in_the_past`, `too_far_ahead` | From now up to 60 days ahead |
@@ -122,6 +125,7 @@ Every request needs `Authorization: Bearer <token>`. Tokens are created on the s
 ```bash
 php bin/console app:token:create ana@example.com            # a person
 php bin/console app:token:create facilities@example.com --admin
+php bin/console app:token:revoke ana@example.com            # every token Ana has, at once
 ```
 
 | Method | Path | |
@@ -133,7 +137,6 @@ php bin/console app:token:create facilities@example.com --admin
 | POST | `/api/bookings` | `{"space_id", "starts_at", "ends_at", "title", "attendees"}` |
 | GET | `/api/bookings/mine` | Your upcoming bookings |
 | DELETE | `/api/bookings/{id}` | Cancel (the owner, or an admin) |
-
 | GET | `/api/me` | Who you are |
 | GET | `/api/rooms/day?date=` | Every room's bookings that day (details only for your own) |
 | GET | `/api/desks?date=` | Every desk, where it is on its floor plan, and who sits there |
@@ -167,7 +170,7 @@ The Docker image migrates on start (`bin/docker-start`), listens on `$PORT` when
 ```bash
 php bin/console doctrine:database:create --env=test
 php bin/console doctrine:migrations:migrate --env=test
-vendor/bin/phpunit        # rules, every endpoint, the constraints, privacy of other people's bookings
+vendor/bin/phpunit        # rules, every endpoint, the constraints, the race, privacy of other people's bookings
 vendor/bin/phpstan analyse
 ```
 
@@ -178,7 +181,7 @@ Tests run at a fixed moment through Symfony's `MockClock`, so "in the past" and 
 ```
 src/Booking/       BookingPolicy (pure rules), BookingService (book, cancel, availability)
 src/Controller/    spaces and bookings endpoints, the web app's page and demo config
-src/Command/       app:token:create, app:demo:reset, app:bookings:release
+src/Command/       app:token:create, app:token:revoke, app:demo:reset, app:bookings:release
 src/Insights/      usage report: room use, desks by weekday, no-shows, oversized rooms
 public/app/        the web app (plain JavaScript, no build step)
 src/Dto/           request bodies with validation
@@ -186,7 +189,7 @@ src/Entity/        Space, Booking, ApiToken
 src/Security/      access-token handler
 src/EventListener/ problem details, keeping the exclusion constraints in Doctrine's view
 migrations/        schema with exclusion constraints
-tests/             unit and API tests (rules, every endpoint, check-in and release with a moving clock, the demo data)
+tests/             unit, API and race tests (rules, every endpoint, check-in and release with a moving clock, the demo data)
 ```
 
 ## License

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Booking\BookingPolicy;
 use App\Booking\BookingService;
 use App\Entity\Booking;
 use App\Entity\BookingStatus;
@@ -113,6 +114,7 @@ final class OfficeController extends AbstractController
     #[Route('/find', methods: ['GET'])]
     public function find(
         BookingService $service,
+        BookingPolicy $policy,
         #[MapQueryParameter] string $date,
         #[MapQueryParameter] string $from,
         #[MapQueryParameter] string $to,
@@ -135,9 +137,9 @@ final class OfficeController extends AbstractController
         $matches = [];
         $later = [];
         foreach ($rooms as $room) {
-            [$open, $close] = $room->hoursOn($date);
-            $inHours = $start >= $open && $end <= $close;
-            if ($inHours && [] === $this->repo->confirmedBetween($room, $start, $end)) {
+            // Only what could really be booked: open that day, not in the past, not too long.
+            $allowed = [] === $policy->check($room, $start, $end, max(1, $people), $this->clock->now());
+            if ($allowed && [] === $this->repo->confirmedBetween($room, $start, $end)) {
                 $matches[] = $room->toArray() + ['spare_seats' => $room->getCapacity() - max(1, $people)];
                 continue;
             }

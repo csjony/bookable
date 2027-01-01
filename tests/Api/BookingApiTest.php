@@ -82,6 +82,11 @@ final class BookingApiTest extends ApiTestCase
         self::assertSame(422, $status);
         self::assertArrayHasKey('title', $body['fields']);
         self::assertArrayHasKey('startsAt', $body['fields']);
+
+        // A time without an offset could mean any zone.
+        [$status, $body] = $this->book(self::ANA, $this->room, '2027-01-05T10:00:00', '2027-01-05T11:00:00+01:00');
+        self::assertSame(422, $status);
+        self::assertArrayHasKey('startsAt', $body['fields']);
     }
 
     public function testCancellingFreesTheSlotAndOnlyTheOwnerOrAnAdminCan(): void

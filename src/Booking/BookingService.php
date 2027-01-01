@@ -9,6 +9,7 @@ use App\Entity\BookingStatus;
 use App\Entity\Space;
 use App\Entity\SpaceKind;
 use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Psr\Clock\ClockInterface;
@@ -37,10 +38,8 @@ final class BookingService
             throw new BookingException(422, 'The booking breaks a rule.', $problems);
         }
         $booking = (new Booking($space, $owner, $start, $end, trim($title), $attendees, $this->clock->now()))->partOf($seriesId);
-        $em = $this->em();
         try {
-            $em->persist($booking);
-            $em->flush();
+            $this->inTurn($space, $owner, fn () => $this->em()->persist($booking));
         } catch (DriverException $e) {
             $this->explainOverlap($e, $space, $start, $end);
         }
@@ -96,20 +95,22 @@ final class BookingService
     public function move(Booking $booking, string $actor, bool $isAdmin, \DateTimeImmutable $start, \DateTimeImmutable $end): Booking
     {
         $this->mustOwn($booking, $actor, $isAdmin, 'change');
-        if (BookingStatus::Confirmed !== $booking->getStatus()) {
-            throw new BookingException(409, 'Only a confirmed booking can be changed.');
-        }
-        if ($booking->getStartsAt() <= $this->clock->now()) {
-            throw new BookingException(409, 'This booking has started; it can no longer be moved.');
-        }
         $space = $booking->getSpace();
         $problems = $this->policy->check($space, $start, $end, $booking->getAttendees(), $this->clock->now());
         if ([] !== $problems) {
             throw new BookingException(422, 'The new times break a rule.', $problems);
         }
-        $booking->moveTo($start, $end);
         try {
-            $this->em()->flush();
+            $this->inTurn($space, $booking->getOwnerEmail(), function () use ($booking, $start, $end) {
+                $this->lock($booking);
+                if (BookingStatus::Confirmed !== $booking->getStatus()) {
+                    throw new BookingException(409, 'Only a confirmed booking can be changed.');
+                }
+                if ($booking->getStartsAt() <= $this->clock->now()) {
+                    throw new BookingException(409, 'This booking has started; it can no longer be moved.');
+                }
+                $booking->moveTo($start, $end);
+            });
         } catch (DriverException $e) {
             $this->explainOverlap($e, $space, $start, $end, $booking->getId());
         }
@@ -122,6 +123,17 @@ final class BookingService
         if ($booking->getOwnerEmail() !== $actor) {
             throw new BookingException(403, 'Only the person who booked it can check in.');
         }
+
+        return $this->transaction(function () use ($booking) {
+            $this->lock($booking);
+            $this->checkInNow($booking);
+
+            return $booking;
+        });
+    }
+
+    private function checkInNow(Booking $booking): void
+    {
         if (BookingStatus::Released === $booking->getStatus()) {
             throw new BookingException(409, 'Nobody checked in within 15 minutes, so the room was released.');
         }
@@ -142,9 +154,6 @@ final class BookingService
             throw new BookingException(409, 'This booking is over.');
         }
         $booking->checkIn($now);
-        $this->em()->flush();
-
-        return $booking;
     }
 
     /**
@@ -165,34 +174,40 @@ final class BookingService
     /** Cancel the bookings of a series that haven't started yet. */
     public function cancelSeries(string $seriesId, string $actor, bool $isAdmin): int
     {
-        $now = $this->clock->now();
-        $n = 0;
-        foreach ($this->em()->getRepository(Booking::class)->findBy(['seriesId' => $seriesId, 'status' => BookingStatus::Confirmed]) as $b) {
-            $this->mustOwn($b, $actor, $isAdmin, 'cancel');
-            if ($b->getStartsAt() > $now) {
-                $b->cancel($now);
-                ++$n;
+        return $this->transaction(function () use ($seriesId, $actor, $isAdmin) {
+            $now = $this->clock->now();
+            $n = 0;
+            foreach ($this->em()->getRepository(Booking::class)->lockSeries($seriesId) as $b) {
+                $this->mustOwn($b, $actor, $isAdmin, 'cancel');
+                if ($b->getStartsAt() > $now) {
+                    $b->cancel($now);
+                    ++$n;
+                }
             }
-        }
-        if (0 === $n) {
-            throw new BookingException(404, 'This series has no upcoming bookings.');
-        }
-        $this->em()->flush();
+            if (0 === $n) {
+                throw new BookingException(404, 'This series has no upcoming bookings.');
+            }
 
-        return $n;
+            return $n;
+        });
     }
 
     public function cancel(Booking $booking, string $actor, bool $isAdmin): void
     {
         $this->mustOwn($booking, $actor, $isAdmin, 'cancel');
-        if (BookingStatus::Confirmed !== $booking->getStatus()) {
-            throw new BookingException(409, 'This booking is already cancelled.');
-        }
-        if ($booking->getEndsAt() <= $this->clock->now()) {
-            throw new BookingException(409, 'This booking is over and can no longer be cancelled.');
-        }
-        $booking->cancel($this->clock->now());
-        $this->em()->flush();
+        $this->transaction(function () use ($booking) {
+            $this->lock($booking);
+            if (BookingStatus::Released === $booking->getStatus()) {
+                throw new BookingException(409, 'Nobody checked in, so the room was already released.');
+            }
+            if (BookingStatus::Confirmed !== $booking->getStatus()) {
+                throw new BookingException(409, 'This booking is already cancelled.');
+            }
+            if ($booking->getEndsAt() <= $this->clock->now()) {
+                throw new BookingException(409, 'This booking is over and can no longer be cancelled.');
+            }
+            $booking->cancel($this->clock->now());
+        });
     }
 
     /**
@@ -260,6 +275,55 @@ final class BookingService
     {
         if ($booking->getOwnerEmail() !== $actor && !$isAdmin) {
             throw new BookingException(403, sprintf('Only the person who booked it, or an admin, can %s this booking.', $verb));
+        }
+    }
+
+    /**
+     * Writes a booking while nobody else writes one for the same space or person.
+     *
+     * The exclusion constraints alone keep overlaps out, but PostgreSQL checks them after the
+     * row is in, so two overlapping inserts at the same moment can wait for each other and one
+     * dies with a deadlock error after a second. Taking turns gives every loser the proper
+     * answer, at once. The space always comes before the person, so the turns can't deadlock.
+     *
+     * @param callable(): void $change
+     */
+    private function inTurn(Space $space, string $owner, callable $change): void
+    {
+        $this->transaction(function () use ($space, $owner, $change) {
+            $connection = $this->em()->getConnection();
+            $connection->executeQuery('SELECT pg_advisory_xact_lock(1, ?)', [$space->getId()]);
+            $connection->executeQuery('SELECT pg_advisory_xact_lock(2, hashtext(?))', [$owner]);
+            $change();
+        });
+    }
+
+    /** Reads the booking as it is now and keeps others from changing it until the transaction ends. */
+    private function lock(Booking $booking): void
+    {
+        $this->em()->refresh($booking, LockMode::PESSIMISTIC_WRITE);
+    }
+
+    /**
+     * @template T
+     *
+     * @param callable(): T $work
+     *
+     * @return T
+     */
+    private function transaction(callable $work): mixed
+    {
+        $em = $this->em();
+        $em->beginTransaction();
+        try {
+            $result = $work();
+            $em->flush();
+            $em->commit();
+
+            return $result;
+        } catch (\Throwable $e) {
+            $em->rollback();
+            throw $e;
         }
     }
 
