@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bookable: book rooms and desks without double bookings</title>
+<meta name="description" content="Bookable is a room and desk booking app built with PHP, Symfony, Doctrine and PostgreSQL exclusion constraints.">
+<link rel="stylesheet" href="demo.css">
+<style>
+  /* gallery */
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .shots figure { margin: 0; }
+  .shots img { width: 100%; display: block; border-radius: 10px; border: 1px solid #e5e7eb; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; }
+  .shots figure.wide { grid-column: 1 / -1; }
+  .shots figure.wide img { aspect-ratio: auto; }
+  .shots a { display: block; }
+  .shots a:hover img { border-color: #2563eb; }
+  .shots .phones-head { grid-column: 1 / -1; margin: 10px 0 0; font-size: 15px; }
+  .shots .phones { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 240px)); gap: 16px; }
+  .shots .phones img { aspect-ratio: auto; }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./">Bookable <small>room and desk booking</small></a>
+  <nav><a href="https://github.com/csjony/bookable">Source on GitHub</a></nav>
+</div></header>
+<main class="wrap">
+  <section class="hero">
+    <h1>Rooms and desks for a whole office. Never double-booked.</h1>
+    <p>Bookable runs room and desk booking for an office, shown here as a 22-person company on two floors. People see every room's day on one timeline and drag to book, pick a desk on the floor plan next to their team, let it find the smallest free room with the right kit, and repeat a meeting weekly. Rooms nobody checks into are released after 15 minutes, and the office manager sees how the space is really used. PostgreSQL exclusion constraints make a double booking impossible even under load.</p>
+    <p class="open-app"><a class="app-btn" href="app/">Open the app</a> <a class="live-btn" id="live-link" href="#" hidden>Live server</a>
+      <span class="muted">The app opens at once as Maya or Sam at made-up Northwind, recorded from the real server. Browse rooms, desks and insights; to book, use the live server, which can take about a minute to wake.</span></p>
+    <div class="chips"><span class="chip">PHP 8.4</span><span class="chip">Symfony 7.4</span><span class="chip">Doctrine ORM 3</span><span class="chip">PostgreSQL exclusion constraints</span><span class="chip">FrankenPHP</span><span class="chip">PHPStan level 8</span></div>
+  </section>
+  <section>
+    <p class="muted" style="margin:0 0 12px">Captured by CI on every push. Click any picture for full size.</p>
+    <div class="shots">
+      <figure class="wide"><a href="shots/today.png" title="Open full size"><img src="shots/today.png" alt="Maya's day: her next meeting with check-in, her desk, who from her team is in, and a room in one click" loading="lazy"></a><figcaption>Maya's day: her next meeting with check-in, her desk, who from her team is in, and a room in one click</figcaption></figure>
+      <figure><a href="shots/rooms.png" title="Open full size"><img src="shots/rooms.png" alt="Every room's day on one timeline: drag across a free stretch to book it; other people's meetings show only as busy" loading="lazy"></a><figcaption>Every room's day on one timeline: drag across a free stretch to book it; other people's meetings show only as busy</figcaption></figure>
+      <figure><a href="shots/booking-rules.png" title="Open full size"><img src="shots/booking-rules.png" alt="A booking that breaks a rule is refused, with the reason" loading="lazy"></a><figcaption>A booking that breaks a rule is refused, with the reason</figcaption></figure>
+      <figure><a href="shots/desks.png" title="Open full size"><img src="shots/desks.png" alt="The floor plan: free desks in green, colleagues by name, grouped by team" loading="lazy"></a><figcaption>The floor plan: free desks in green, colleagues by name, grouped by team</figcaption></figure>
+      <figure><a href="shots/find.png" title="Open full size"><img src="shots/find.png" alt="Find a room: free for the whole time, fits everyone, has the kit, smallest first" loading="lazy"></a><figcaption>Find a room: free for the whole time, fits everyone, has the kit, smallest first</figcaption></figure>
+      <figure><a href="shots/my-bookings.png" title="Open full size"><img src="shots/my-bookings.png" alt="My bookings: check in, change the time, cancel one week or the whole series" loading="lazy"></a><figcaption>My bookings: check in, change the time, cancel one week or the whole series</figcaption></figure>
+      <figure><a href="shots/insights.png" title="Open full size"><img src="shots/insights.png" alt="For the office manager: room use by hour, desks by weekday, no-shows, and rooms too big for their meetings" loading="lazy"></a><figcaption>For the office manager: room use by hour, desks by weekday, no-shows, and rooms too big for their meetings</figcaption></figure>
+      <figure><a href="shots/sign-in.png" title="Open full size"><img src="shots/sign-in.png" alt="One-click demo sign-in as anyone, or any API token" loading="lazy"></a><figcaption>One-click demo sign-in as anyone, or any API token</figcaption></figure>
+    </div>
+  </section>
+</main>
+<footer class="wrap">Bookable is a portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering. MIT licensed.</footer>
+<script>
+  // Set by the Demo site workflow once the app is hosted.
+  fetch('live.json').then((r) => r.ok ? r.json() : null).then((c) => {
+    if (c && c.url) { const a = document.getElementById('live-link'); a.href = c.url; a.hidden = false; }
+  }).catch(() => {});
+</script>
+</body>
+</html>
