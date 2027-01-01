@@ -10,10 +10,14 @@ use App\Entity\Space;
  * Rules a booking request must pass before it reaches the database.
  * Pure: no I/O, so every rule has its own unit test.
  */
-final class BookingPolicy
+final readonly class BookingPolicy
 {
     public const int SLOT_MINUTES = 15;
     public const int MAX_DAYS_AHEAD = 60;
+
+    public function __construct(private PublicHolidays $holidays = new PublicHolidays())
+    {
+    }
 
     /** @return list<Violation> */
     public function check(
@@ -60,6 +64,8 @@ final class BookingPolicy
             $out[] = new Violation('spans_days', 'A booking has to start and end on the same day.');
         } elseif (!\in_array((int) $localStart->format('N'), $space->getOpenDays(), true)) {
             $out[] = new Violation('closed_day', sprintf('%s is closed on %ss.', $space->getName(), $localStart->format('l')));
+        } elseif (null !== $holiday = $this->holidays->on($localStart)) {
+            $out[] = new Violation('closed_day', sprintf('The office is closed on %s: %s.', $localStart->format('j F'), $holiday));
         } else {
             [$open, $close] = $space->hoursOn($day);
             if ($start < $open || $end > $close) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Insights;
 
+use App\Booking\PublicHolidays;
 use App\Entity\Space;
 use App\Entity\SpaceKind;
 use App\Repository\SpaceRepository;
@@ -20,6 +21,7 @@ final class Insights
         private readonly Connection $db,
         private readonly SpaceRepository $spaces,
         private readonly ClockInterface $clock,
+        private readonly PublicHolidays $holidays,
     ) {
     }
 
@@ -35,7 +37,7 @@ final class Insights
         $from = $today->modify(sprintf('-%d weeks', $weeks));
         $days = [];
         for ($d = $from; $d < $today; $d = $d->modify('+1 day')) {
-            if ((int) $d->format('N') <= 5) {
+            if ((int) $d->format('N') <= 5 && null === $this->holidays->on($d)) {
                 $days[] = $d;
             }
         }

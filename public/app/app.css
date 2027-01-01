@@ -109,7 +109,7 @@ label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
 .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .result { padding: 14px 16px; display: grid; gap: 8px; } .result.best { border: 2px solid var(--brand); }
 .result .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.result h3 { font-size: 17px; }
+.result h2 { font-size: 17px; }
 
 /* Insights */
 .heat { display: grid; grid-template-columns: 46px repeat(11, 1fr); gap: 3px; font-size: 11.5px; }

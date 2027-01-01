@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Booking\PublicHolidays;
 use App\Entity\ApiToken;
 use App\Entity\Booking;
 use App\Entity\Person;
@@ -60,6 +61,7 @@ final class DemoResetCommand
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly ClockInterface $clock,
+        private readonly PublicHolidays $holidays,
         #[Autowire('%env(bool:APP_DEMO)%')]
         private readonly bool $demo,
     ) {
@@ -142,8 +144,8 @@ final class DemoResetCommand
         $today = $now->setTime(0, 0);
         $days = [];
         for ($d = $today->modify('-28 days'); $d <= $today->modify('+13 days'); $d = $d->modify('+1 day')) {
-            // Weekdays only, and not Berlin's public holidays, when the office is closed.
-            if ((int) $d->format('N') <= 5 && !self::berlinHoliday($d)) {
+            // Weekdays only, and not the public holidays, when the office is closed.
+            if ((int) $d->format('N') <= 5 && null === $this->holidays->on($d)) {
                 $days[] = $d;
             }
         }
@@ -285,26 +287,5 @@ final class DemoResetCommand
             }
         }
         $this->em->persist($booking);
-    }
-
-    /** Berlin's public holidays: the fixed ones, Women's Day, and those that move with Easter. */
-    public static function berlinHoliday(\DateTimeImmutable $d): bool
-    {
-        if (\in_array($d->format('m-d'), ['01-01', '03-08', '05-01', '10-03', '12-25', '12-26'], true)) {
-            return true;
-        }
-        // Easter Sunday, by the anonymous Gregorian algorithm.
-        $y = (int) $d->format('Y');
-        $a = $y % 19;
-        $b = intdiv($y, 100);
-        $c = $y % 100;
-        $h = (19 * $a + $b - intdiv($b, 4) - intdiv($b - intdiv($b + 8, 25) + 1, 3) + 15) % 30;
-        $l = (32 + 2 * ($b % 4) + 2 * intdiv($c, 4) - $h - ($c % 4)) % 7;
-        $m = intdiv($a + 11 * $h + 22 * $l, 451);
-        $easter = new \DateTimeImmutable(sprintf('%d-%02d-%02d', $y, intdiv($h + $l - 7 * $m + 114, 31), ($h + $l - 7 * $m + 114) % 31 + 1));
-        $offset = (int) round(((new \DateTimeImmutable($d->format('Y-m-d')))->getTimestamp() - $easter->getTimestamp()) / 86400);
-
-        // Good Friday, Easter Monday, Ascension Day, Whit Monday.
-        return \in_array($offset, [-2, 1, 39, 50], true);
     }
 }

@@ -98,7 +98,7 @@ Checked before anything reaches the database, each with a code and a sentence:
 
 | Code | Rule |
 |---|---|
-| `outside_hours`, `closed_day` | Within the space's opening hours and days, in the space's own time zone |
+| `outside_hours`, `closed_day` | Within the space's opening hours and days, in the space's own time zone, and not on a public holiday (`PUBLIC_HOLIDAYS`: Berlin's calendar, or none) |
 | `not_on_slot` | Starts and ends on the quarter hour; times carry their offset, as in `2027-01-05T10:00:00+01:00` |
 | `too_long` | Rooms up to 4 hours, desks up to 10 |
 | `spans_days` | Starts and ends on the same day |

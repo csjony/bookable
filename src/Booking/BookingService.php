@@ -21,6 +21,7 @@ final class BookingService
         private readonly ManagerRegistry $registry,
         private readonly BookingPolicy $policy,
         private readonly ClockInterface $clock,
+        private readonly PublicHolidays $holidays,
     ) {
     }
 
@@ -218,7 +219,7 @@ final class BookingService
     public function availability(Space $space, string $day): array
     {
         $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $day, $space->zone());
-        if (false === $date || !\in_array((int) $date->format('N'), $space->getOpenDays(), true)) {
+        if (false === $date || !\in_array((int) $date->format('N'), $space->getOpenDays(), true) || null !== $this->holidays->on($date)) {
             return [];
         }
         [$open, $close] = $space->hoursOn($day);

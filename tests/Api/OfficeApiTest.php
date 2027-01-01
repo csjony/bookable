@@ -147,6 +147,17 @@ final class OfficeApiTest extends ApiTestCase
         self::assertSame([], $find('date=2027-01-05&from=10:00&to=16:00'), 'longer than a room can be booked');
     }
 
+    public function testAPublicHolidayIsClosedEverywhere(): void
+    {
+        self::assertSame('New Year\'s Day', $this->api('GET', '/api/me', self::ANA)[1]['holidays']['2027-01-01']);
+        $this->clock()->modify('2027-03-01 08:00:00');
+        [$status, $body] = $this->book(self::ANA, $this->room, '2027-03-26T10:00:00+01:00', '2027-03-26T11:00:00+01:00');
+        self::assertSame(422, $status);
+        self::assertSame('The office is closed on 26 March: Good Friday.', $body['violations'][0]['message']);
+        [, $found] = $this->api('GET', '/api/find?date=2027-03-26&from=10:00&to=11:00', self::ANA);
+        self::assertSame([[], []], [$found['rooms'], $found['later']]);
+    }
+
     public function testInsightsAreForAdmins(): void
     {
         $db = $this->em->getConnection();
@@ -160,12 +171,12 @@ final class OfficeApiTest extends ApiTestCase
         self::assertSame(403, $this->api('GET', '/api/insights', self::ANA)[0]);
         [$status, $body] = $this->api('GET', '/api/insights?weeks=1', self::ADMIN);
         self::assertSame(200, $status);
-        self::assertSame(5, $body['working_days']);
+        self::assertSame(4, $body['working_days']); // New Year's Day was that Friday
         self::assertSame(0.5, $body['totals']['no_show_rate']);
         self::assertSame(0.75, $body['totals']['hours_given_back']);
         self::assertSame(1, $body['rooms'][0]['meetings']);
-        self::assertEqualsWithDelta(60 / (10 * 60 * 5), $body['rooms'][0]['utilisation'], 0.001);
-        self::assertSame(0.2, $body['totals']['desk_occupancy']);
+        self::assertEqualsWithDelta(60 / (10 * 60 * 4), $body['rooms'][0]['utilisation'], 0.001);
+        self::assertSame(0.25, $body['totals']['desk_occupancy']);
         self::assertSame(['weekday' => 2, 'occupancy' => 1], $body['desks'][1]);
         self::assertCount(55, $body['heatmap']);
     }

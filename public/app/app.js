@@ -43,9 +43,11 @@ const addDays = (day, n) => {
   return d.toISOString().slice(0, 10);
 };
 const weekday = (day) => new Date(`${day}T12:00:00Z`).getUTCDay(); // 0 Sunday
+/** Why the office is closed that day, or an empty string. */
+const closedOn = (day) => (weekday(day) === 0 || weekday(day) === 6 ? 'at weekends' : state.me?.holidays?.[day] ? `on ${prettyDay(day, { day: 'numeric', month: 'long' })}: ${state.me.holidays[day]}` : '');
 const workday = (day, dir = 1) => {
   let d = day;
-  while (weekday(d) === 0 || weekday(d) === 6) d = addDays(d, dir);
+  while (closedOn(d)) d = addDays(d, dir);
   return d;
 };
 const offsetOf = (day) => {
@@ -235,7 +237,7 @@ async function viewToday(v) {
     ${next ? nextCard(next) : `<div class="card next"><div><h2>No meetings coming up</h2><div class="countdown">Book a room from the timeline or let Bookable find one.</div></div><a class="btn" href="#/rooms">Open the room timeline</a></div>`}
     <div class="kpis">
       <div class="card kpi"><div class="label">Your desk today</div><div class="value">${deskToday ? esc(deskToday.space.name) : '–'}</div><div class="sub">${deskToday ? `Floor ${deskToday.floor} · ${hm(deskToday.starts_at)}–${hm(deskToday.ends_at)}` : `<a href="#/desks">Pick a desk</a> · ${free} free`}</div></div>
-      <div class="card kpi"><div class="label">In the office ${weekday(today) % 6 ? 'today' : 'on ' + prettyDay(workday(today), { weekday: 'long' })}</div><div class="value">${inToday.length}</div><div class="sub">of 22 people · ${free} desks free</div></div>
+      <div class="card kpi"><div class="label">In the office ${!closedOn(today) ? 'today' : 'on ' + prettyDay(workday(today), { weekday: 'long' })}</div><div class="value">${inToday.length}</div><div class="sub">of 22 people · ${free} desks free</div></div>
       <div class="card kpi"><div class="label">Your ${esc(state.me.team || 'team')} colleagues in</div><div class="value">${myTeam.length}</div><div class="sub">${myTeam.slice(0, 3).map((d) => esc(d.booking.name.split(' ')[0])).join(', ') || 'Nobody yet'}</div></div>
       <div class="card kpi"><div class="label">Your bookings ahead</div><div class="value">${mine.length}</div><div class="sub">${rooms.length} rooms · ${mine.length - rooms.length} desks</div></div>
     </div>
@@ -300,7 +302,7 @@ async function quickFind(people, length) {
   const now = nowHM();
   const day = todayStr();
   let from = roundUp15(now);
-  if (weekday(day) === 0 || weekday(day) === 6 || mins(from) < 7 * 60 || mins(from) + length > 20 * 60) {
+  if (closedOn(day) || mins(from) < 7 * 60 || mins(from) + length > 20 * 60) {
     out.innerHTML = '<div class="note">The office is closed now. Use Find a room to plan ahead.</div>';
     return;
   }
@@ -359,7 +361,7 @@ async function viewRooms(v) {
   const isToday = state.date === todayStr();
   const now = nowHM();
   const nav = dayNav(() => viewRooms(v));
-  const closed = weekday(state.date) === 0 || weekday(state.date) === 6;
+  const closed = closedOn(state.date);
   v.innerHTML = `
     <div class="head"><div><h1>Rooms</h1><p>${esc(prettyDay(state.date))} · drag across a free stretch to book it · times in Berlin</p></div><span class="spacer"></span>${nav.html}</div>
     <div class="room-filters" role="group" aria-label="Filter rooms">
@@ -368,7 +370,7 @@ async function viewRooms(v) {
       <span class="muted small">${shown.length} of ${data.rooms.length} rooms</span>
     </div>
     <div class="legend"><span><i class="mine"></i>Yours</span><span><i class="pending"></i>Yours, waiting for check-in</span><span><i></i>Booked by someone else</span><span><i style="background:#e11d48;border-color:#e11d48;width:3px"></i>Now</span></div>
-    <div class="card tl"><div class="tl-inner">
+    <div class="card tl" role="region" aria-label="The day, room by room" tabindex="0"><div class="tl-inner">
       <div class="tl-row head-row"><div class="tl-room"></div><div class="tl-hours">${Array.from({ length: hours + 1 }, (_, i) => `<span style="left:${(i / hours) * 100}%">${String(7 + i).padStart(2, '0')}:00</span>`).join('')}</div></div>
       ${shown.length ? '' : '<div class="tl-row"><div class="tl-room"></div><div class="empty">No room has all of that. Try fewer filters.</div></div>'}
       ${shown
@@ -391,7 +393,7 @@ async function viewRooms(v) {
         })
         .join('')}
     </div></div>
-    ${closed ? '<div class="note">The office is closed at weekends.</div>' : ''}`;
+    ${closed ? `<div class="note">The office is closed ${esc(closed)}.</div>` : ''}`;
   nav.bind(v);
   $$('[data-open]', v).forEach((b) => {
     b.addEventListener('click', (e) => (e.stopPropagation(), manageBooking(Number(b.dataset.open))));
@@ -572,7 +574,7 @@ async function viewFind(v) {
     if (!r.rooms.length) {
       out.innerHTML = `<div class="panel"><h2>Nothing is free from ${f.from} to ${f.to} for ${f.people}${need}</h2>${
         r.later.length
-          ? `<p class="muted">The nearest times that day:</p><div class="results">${r.later.map((l) => `<div class="card result"><div class="top"><h3>${esc(l.space.name)}</h3><span class="badge brand">${hm(l.starts_at)}–${hm(l.ends_at)}</span></div><div class="muted small">Floor ${l.space.floor} · ${seats(l.space.capacity)}</div>${amenities(l.space.amenities)}<button type="button" class="primary" data-later="${l.space.id}" data-s="${hm(l.starts_at)}" data-e="${hm(l.ends_at)}">Book ${hm(l.starts_at)}</button></div>`).join('')}</div>`
+          ? `<p class="muted">The nearest times that day:</p><div class="results">${r.later.map((l) => `<div class="card result"><div class="top"><h2>${esc(l.space.name)}</h2><span class="badge brand">${hm(l.starts_at)}–${hm(l.ends_at)}</span></div><div class="muted small">Floor ${l.space.floor} · ${seats(l.space.capacity)}</div>${amenities(l.space.amenities)}<button type="button" class="primary" data-later="${l.space.id}" data-s="${hm(l.starts_at)}" data-e="${hm(l.ends_at)}">Book ${hm(l.starts_at)}</button></div>`).join('')}</div>`
           : '<p class="muted">No room fits for that long later in the day either. Try fewer people or another day.</p>'
       }</div>`;
       $$('[data-later]', out).forEach((b) => b.addEventListener('click', () => bookDialog({ space: r.later.find((l) => l.space.id === Number(b.dataset.later)).space, date: f.date, start: b.dataset.s, end: b.dataset.e, people: f.people })));
@@ -581,7 +583,7 @@ async function viewFind(v) {
     out.innerHTML = `<p class="muted" style="margin:0 0 8px">${r.rooms.length} ${r.rooms.length === 1 ? 'room is' : 'rooms are'} free ${esc(relDay(f.date).toLowerCase())} from ${f.from} to ${f.to} for ${f.people}${need}.</p>
       <div class="results">${r.rooms
         .map(
-          (room, i) => `<div class="card result ${i === 0 ? 'best' : ''}"><div class="top"><h3>${esc(room.name)}</h3>${i === 0 ? '<span class="badge ok">Best fit</span>' : ''}</div>
+          (room, i) => `<div class="card result ${i === 0 ? 'best' : ''}"><div class="top"><h2>${esc(room.name)}</h2>${i === 0 ? '<span class="badge ok">Best fit</span>' : ''}</div>
         <div class="muted small">Floor ${room.floor} · ${seats(room.capacity)} · ${room.spare_seats ? `${room.spare_seats} spare` : 'exactly right'}</div>${amenities(room.amenities)}
         <button type="button" class="${i === 0 ? 'primary' : ''}" data-book="${room.id}">Book ${f.from}–${f.to}</button></div>`,
         )

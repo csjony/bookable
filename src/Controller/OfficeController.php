@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Booking\BookingPolicy;
 use App\Booking\BookingService;
+use App\Booking\PublicHolidays;
 use App\Entity\Booking;
 use App\Entity\BookingStatus;
 use App\Entity\Person;
@@ -36,7 +37,7 @@ final class OfficeController extends AbstractController
     }
 
     #[Route('/me', methods: ['GET'])]
-    public function me(): JsonResponse
+    public function me(PublicHolidays $holidays): JsonResponse
     {
         $person = $this->em->find(Person::class, $this->email());
 
@@ -46,6 +47,8 @@ final class OfficeController extends AbstractController
             'team' => $person?->getTeam(),
             'admin' => $this->isGranted('ROLE_ADMIN'),
             'now' => $this->clock->now()->format(\DATE_ATOM),
+            // So the day picker steps over them, as it does over weekends.
+            'holidays' => (object) $holidays->between($this->clock->now()->modify('-60 days'), $this->clock->now()->modify(sprintf('+%d days', BookingPolicy::MAX_DAYS_AHEAD + 7))),
         ]);
     }
 

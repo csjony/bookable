@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Api;
 
+use App\Booking\PublicHolidays;
 use App\Command\DemoResetCommand;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Command\Command;
@@ -16,7 +17,7 @@ final class DemoTest extends ApiTestCase
     private function resetDemo(bool $demo): int
     {
         $clock = static::getContainer()->get(ClockInterface::class);
-        $command = new DemoResetCommand($this->em, $clock, $demo);
+        $command = new DemoResetCommand($this->em, $clock, new PublicHolidays('berlin'), $demo);
 
         return $command(new SymfonyStyle(new ArrayInput([]), new BufferedOutput()));
     }
